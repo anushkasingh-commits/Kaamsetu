@@ -1,0 +1,286 @@
+import React, { useState, useEffect } from 'react'
+import { useParams, useNavigate, Link } from 'react-router-dom'
+import { api } from '../api.js'
+
+function scoreClass(score) {
+  if (score >= 70) return 'badge badge-high'
+  if (score >= 40) return 'badge badge-mid'
+  return 'badge badge-low'
+}
+
+export default function JobDetail() {
+  const { id } = useParams()
+  const navigate = useNavigate()
+  const [job, setJob] = useState(null)
+  const [questions, setQuestions] = useState([])
+  const [applications, setApplications] = useState([])
+  const [openId, setOpenId] = useState('')
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState('')
+
+  const applyLink = window.location.origin + '/apply/' + id
+  const shareText = job
+    ? job.title + ' job in ' + job.city + (job.pay ? ' (' + job.pay + ')' : '') + '. Apply here: ' + applyLink
+    : ''
+  const whatsappLink = 'https://wa.me/?text=' + encodeURIComponent(shareText)
+
+  async function loadAll() {
+    try {
+      const jobData = await api('/jobs/' + id)
+      setJob(jobData)
+      setQuestions(jobData.questions.map((q) => ({ text: q.text, skill: q.skill })))
+      const apps = await api('/jobs/' + id + '/applications')
+      setApplications(apps)
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  async function loadApplications() {
+    try {
+      const apps = await api('/jobs/' + id + '/applications')
+      setApplications(apps)
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  useEffect(() => {
+    if (!localStorage.getItem('token')) {
+      navigate('/login')
+      return
+    }
+    loadAll()
+  }, [id])
+
+  async function generateQuestions() {
+    setError('')
+    setMessage('')
+    setBusy('generate')
+    try {
+      const data = await api('/jobs/' + id + '/generate-questions', 'POST')
+      setJob(data)
+      setQuestions(data.questions.map((q) => ({ text: q.text, skill: q.skill })))
+      setMessage('Questions are ready. You can edit them and press Save.')
+    } catch (err) {
+      setError(err.message)
+    }
+    setBusy('')
+  }
+
+  async function saveQuestions() {
+    setError('')
+    setMessage('')
+    setBusy('save')
+    try {
+      const data = await api('/jobs/' + id + '/questions', 'PUT', { questions })
+      setJob(data)
+      setMessage('Questions saved.')
+    } catch (err) {
+      setError(err.message)
+    }
+    setBusy('')
+  }
+
+  function changeQuestion(index, text) {
+    const copy = questions.slice()
+    copy[index] = { text: text, skill: copy[index].skill }
+    setQuestions(copy)
+  }
+
+  function copyLink() {
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(applyLink)
+      setMessage('Link copied. Share it with candidates.')
+    }
+  }
+
+  async function decide(applicationId, decision) {
+    setError('')
+    try {
+      await api('/applications/' + applicationId + '/decision', 'PATCH', { decision })
+      loadApplications()
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  async function rescore(applicationId) {
+    setError('')
+    setMessage('')
+    setBusy(applicationId)
+    try {
+      await api('/applications/' + applicationId + '/rescore', 'POST')
+      await loadApplications()
+    } catch (err) {
+      setError(err.message)
+    }
+    setBusy('')
+  }
+
+  async function removeCandidate(applicationId) {
+    if (!window.confirm('Delete this candidate and all their data?')) {
+      return
+    }
+    setError('')
+    try {
+      await api('/applications/' + applicationId, 'DELETE')
+      loadApplications()
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  if (!job) {
+    return <div>{error ? <div className='error'>{error}</div> : <p>Loading...</p>}</div>
+  }
+
+  return (
+    <div>
+      <p><Link to='/dashboard'>&larr; Back to all jobs</Link></p>
+
+      <div className='card'>
+        <h2>{job.title}</h2>
+        <p className='muted'>
+          {job.city} {job.pay ? ' | ' + job.pay : ''} | Interview language: {job.language}
+        </p>
+        <p>{job.requirements}</p>
+      </div>
+
+      {error && <div className='error'>{error}</div>}
+      {message && <div className='notice'>{message}</div>}
+
+      <div className='card'>
+        <h3>1. Interview questions</h3>
+
+        {questions.length === 0 ? (
+          <p className='muted'>No questions yet. Let the AI write them for this job.</p>
+        ) : (
+          questions.map((q, i) => (
+            <div key={i}>
+              <label>Question {i + 1} <span className='muted'>({q.skill})</span></label>
+              <input value={q.text} onChange={(e) => changeQuestion(i, e.target.value)} />
+            </div>
+          ))
+        )}
+
+        <button className='btn' onClick={generateQuestions} disabled={busy === 'generate'}>
+          {busy === 'generate'
+            ? 'AI is writing...'
+            : questions.length === 0
+              ? 'Generate questions with AI'
+              : 'Regenerate with AI'}
+        </button>
+        {questions.length > 0 && (
+          <button className='btn btn-light' onClick={saveQuestions} disabled={busy === 'save'}>
+            {busy === 'save' ? 'Saving...' : 'Save my edits'}
+          </button>
+        )}
+      </div>
+
+      <div className='card'>
+        <h3>2. Share the apply link</h3>
+        {job.questions.length === 0 ? (
+          <p className='muted'>Generate and save questions first. Then the link will work.</p>
+        ) : (
+          <div>
+            <div className='link-box'>{applyLink}</div>
+            <button className='btn' onClick={copyLink}>Copy link</button>
+            <a className='btn btn-light' href={applyLink} target='_blank' rel='noreferrer'>Open as a candidate</a>
+            <a className='btn btn-green' href={whatsappLink} target='_blank' rel='noreferrer'>Share on WhatsApp</a>
+          </div>
+        )}
+      </div>
+
+      <div className='card'>
+        <div className='row'>
+          <h3 style={{ margin: 0 }}>3. Candidates ({applications.length})</h3>
+          <button className='btn btn-light' onClick={loadApplications}>Refresh</button>
+        </div>
+        <p className='muted'>
+          The AI only recommends. You make the final decision. Candidates are ranked by AI score.
+        </p>
+
+        {applications.length === 0 && <p className='muted'>No candidates yet.</p>}
+
+        {applications.map((a) => (
+          <div className='card candidate' key={a._id}>
+            <div className='row'>
+              <div>
+                <strong>{a.candidateName}</strong>
+                <span className='muted'> {a.phone ? ' | ' + a.phone : ''}</span>
+                {a.decision !== 'pending' && (
+                  <span className='badge' style={{ marginLeft: 8 }}>{a.decision}</span>
+                )}
+              </div>
+              <div>
+                {a.knockedOut && <span className='badge badge-low'>Basic requirement not met</span>}
+                {!a.knockedOut && a.evalStatus === 'done' && (
+                  <span className={scoreClass(a.evaluation.overall)}>Score {a.evaluation.overall}/100</span>
+                )}
+                {!a.knockedOut && a.evalStatus !== 'done' && (
+                  <span className='badge badge-mid'>Not scored yet</span>
+                )}
+              </div>
+            </div>
+
+            {!a.knockedOut && a.evalStatus === 'done' && (
+              <div>
+                <p>{a.evaluation.summary}</p>
+                {a.evaluation.strengths.length > 0 && (
+                  <p className='muted'>Strengths: {a.evaluation.strengths.join(', ')}</p>
+                )}
+                {a.evaluation.risks.length > 0 && (
+                  <p style={{ color: '#991b1b', fontSize: 14 }}>Risks: {a.evaluation.risks.join(', ')}</p>
+                )}
+              </div>
+            )}
+
+            {a.knockedOut && (
+              <p className='muted'>
+                Answered No to: {a.knockout.filter((k) => !k.answer).map((k) => k.question).join(' ')}
+              </p>
+            )}
+
+            {!a.knockedOut && a.evalStatus !== 'done' && (
+              <div>
+                <p className='muted'>The AI was busy when this candidate applied. Try again.</p>
+                <button className='btn' onClick={() => rescore(a._id)} disabled={busy === a._id}>
+                  {busy === a._id ? 'Scoring...' : 'Run AI scoring'}
+                </button>
+              </div>
+            )}
+
+            <button className='btn btn-light' onClick={() => setOpenId(openId === a._id ? '' : a._id)}>
+              {openId === a._id ? 'Hide answers' : 'Show answers and reasons'}
+            </button>
+            <button className='btn btn-green' onClick={() => decide(a._id, 'shortlisted')}>Shortlist</button>
+            <button className='btn btn-red' onClick={() => decide(a._id, 'rejected')}>Reject</button>
+            <button className='btn btn-light' onClick={() => removeCandidate(a._id)}>Delete data</button>
+
+            {openId === a._id && (
+              <div style={{ marginTop: 12 }}>
+                {a.answers.map((ans, i) => {
+                  const s = a.evaluation && a.evaluation.scores && a.evaluation.scores[i]
+                  return (
+                    <div className='score-line' key={i}>
+                      <strong>Q{i + 1}: {ans.question}</strong>
+                      <div>Answer: {ans.answer || '(no answer)'}</div>
+                      {s && (
+                        <div className='muted'>
+                          Score {s.score}/10 for {s.skill}. {s.reason}
+                          {s.evidence ? ' Evidence: "' + s.evidence + '"' : ''}
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}

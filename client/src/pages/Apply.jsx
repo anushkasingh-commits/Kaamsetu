@@ -1,0 +1,201 @@
+import React, { useState, useEffect } from 'react'
+import { useParams } from 'react-router-dom'
+import { api } from '../api.js'
+
+export default function Apply() {
+  const { jobId } = useParams()
+  const [job, setJob] = useState(null)
+  const [step, setStep] = useState('loading') // loading, intro, chat, done, missing
+  const [name, setName] = useState('')
+  const [phone, setPhone] = useState('')
+  const [consent, setConsent] = useState(false)
+  const [knockout, setKnockout] = useState([])
+  const [answers, setAnswers] = useState([])
+  const [current, setCurrent] = useState('')
+  const [error, setError] = useState('')
+  const [sending, setSending] = useState(false)
+
+  useEffect(() => {
+    async function loadJob() {
+      try {
+        const data = await api('/apply/' + jobId)
+        setJob(data)
+        setKnockout(data.knockoutQuestions.map(() => null))
+        setStep('intro')
+      } catch (err) {
+        setError(err.message)
+        setStep('missing')
+      }
+    }
+    loadJob()
+  }, [jobId])
+
+  function setKnockoutAnswer(index, value) {
+    const copy = knockout.slice()
+    copy[index] = value
+    setKnockout(copy)
+  }
+
+  function startInterview() {
+    setError('')
+    if (name.trim().length < 2) {
+      setError('Please enter your name')
+      return
+    }
+    if (knockout.some((k) => k === null)) {
+      setError('Please answer all the basic questions with Yes or No')
+      return
+    }
+    if (!consent) {
+      setError('Please tick the box to give your consent')
+      return
+    }
+    setStep('chat')
+  }
+
+  async function submitAll(allAnswers) {
+    setSending(true)
+    setError('')
+    try {
+      await api('/apply/' + jobId, 'POST', {
+        candidateName: name,
+        phone: phone,
+        consent: consent,
+        knockout: knockout,
+        answers: allAnswers,
+      })
+      setStep('done')
+    } catch (err) {
+      setError(err.message)
+    }
+    setSending(false)
+  }
+
+  function sendAnswer() {
+    if (current.trim().length === 0) {
+      setError('Please type your answer')
+      return
+    }
+    setError('')
+    const allAnswers = answers.concat([current.trim()])
+    setAnswers(allAnswers)
+    setCurrent('')
+
+    // After the last question, send everything to the server
+    if (allAnswers.length === job.questions.length) {
+      submitAll(allAnswers)
+    }
+  }
+
+  if (step === 'loading') {
+    return <p>Loading...</p>
+  }
+
+  if (step === 'missing') {
+    return (
+      <div className='card'>
+        <h2>Sorry</h2>
+        <p>{error || 'This job is not available.'}</p>
+      </div>
+    )
+  }
+
+  if (step === 'done') {
+    return (
+      <div className='card'>
+        <h2>Thank you, {name}!</h2>
+        <p>Your application for {job.title} has been submitted. The employer will contact you if you are shortlisted.</p>
+      </div>
+    )
+  }
+
+  if (step === 'intro') {
+    return (
+      <div className='card'>
+        <h2>{job.title}</h2>
+        <p className='muted'>
+          {job.city} {job.pay ? ' | ' + job.pay : ''}
+        </p>
+
+        <div className='notice'>
+          This interview is run by an AI assistant. It reads your answers and gives the employer
+          a score and a short summary. The AI does not see your name or phone number. A person
+          makes the final decision.
+        </div>
+
+        <label>Your name</label>
+        <input value={name} onChange={(e) => setName(e.target.value)} />
+
+        <label>Phone number (the employer will use it to contact you)</label>
+        <input value={phone} onChange={(e) => setPhone(e.target.value)} />
+
+        <h3 style={{ marginTop: 20 }}>Basic questions</h3>
+        {job.knockoutQuestions.map((q, i) => (
+          <div key={i}>
+            <div>{q}</div>
+            <label className='inline-label'>
+              <input type='radio' name={'k' + i} checked={knockout[i] === true} onChange={() => setKnockoutAnswer(i, true)} />
+              Yes
+            </label>
+            <label className='inline-label'>
+              <input type='radio' name={'k' + i} checked={knockout[i] === false} onChange={() => setKnockoutAnswer(i, false)} />
+              No
+            </label>
+          </div>
+        ))}
+
+        <label className='inline-label' style={{ marginTop: 20 }}>
+          <input type='checkbox' checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+          I agree that my answers and details are stored and read by an AI and by this employer
+          only to decide about this job. I know the employer can delete my data.
+        </label>
+
+        {error && <div className='error'>{error}</div>}
+
+        <button className='btn' onClick={startInterview}>Start interview</button>
+      </div>
+    )
+  }
+
+  // step === 'chat'
+  const questionIndex = answers.length
+  const finished = questionIndex >= job.questions.length
+
+  return (
+    <div className='card'>
+      <h2>Interview for {job.title}</h2>
+      <p className='muted'>
+        Question {Math.min(questionIndex + 1, job.questions.length)} of {job.questions.length}. Answer in{' '}
+        {job.language}. Short answers are fine.
+      </p>
+
+      <div className='chat-box'>
+        {job.questions.map((q, i) => {
+          if (i > questionIndex) return null
+          return (
+            <div key={i}>
+              <div className='bubble bubble-bot'>{q.text}</div>
+              {answers[i] !== undefined && <div className='bubble bubble-me'>{answers[i]}</div>}
+            </div>
+          )
+        })}
+      </div>
+
+      {error && <div className='error'>{error}</div>}
+
+      {!finished && (
+        <div>
+          <textarea value={current} onChange={(e) => setCurrent(e.target.value)} placeholder='Type your answer here' />
+          <button className='btn' onClick={sendAnswer}>
+            {questionIndex === job.questions.length - 1 ? 'Send and finish' : 'Send'}
+          </button>
+        </div>
+      )}
+
+      {finished && sending && <p>Submitting your answers...</p>}
+      {finished && !sending && error && (
+        <button className='btn' onClick={() => submitAll(answers)}>Try submitting again</button>
+      )}
+    </div>
+  )
+}
