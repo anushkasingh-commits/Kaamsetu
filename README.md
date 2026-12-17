@@ -309,7 +309,7 @@ This project is designed with the principles of India's Digital Personal Data Pr
   - KaamSetu does not use Pipecat in its current version. It is the reference architecture for the planned voice interview, which would use its structured conversation flows.
 - **Libraries used:** React, Vite, React Router, Express, Mongoose, bcryptjs, jsonwebtoken, cors, dotenv. Each library keeps its own licence.
 
-**Licence of this project:** [confirm before publishing; for example, MIT]
+**Licence of this project:** This project is licensed under the MIT License. See the LICENSE file for details.
 
 ## Limitations
 
