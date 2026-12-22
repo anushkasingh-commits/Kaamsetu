@@ -332,5 +332,5 @@ This project is designed with the principles of India's Digital Personal Data Pr
 
 **Anushka Singh**
 - GitHub: https://github.com/anushkasingh-commits
-- Portfolio: https://anushkageetasingh.online
+- Live project: https://kaamsetu.anushkageetasingh.online
 - LinkedIn: https://www.linkedin.com/in/anushka-singh-761a7933a/
