@@ -8,7 +8,7 @@ const PROMPT_VERSION = 'v1'
 
 // Words that suggest a candidate is trying to trick the AI
 const INJECTION_PATTERN =
-  /(ignore|forget|disregard).{0,30}(instruction|prompt|rule|above|previous)|give me (a )?(10|full|top|perfect)|score (me|this) (10|full|top|perfect)|you are now|system prompt/i
+    /(ignore|forget|disregard).{0,30}(instruction|prompt|rule|above|previous)|give me (a )?(10|top score|perfect score|full marks)|score (me|this) (10|full|top|perfect)|\b10\s*(\/|out of)\s*10\b|system prompt/i
 
 function cleanText(value, maxLength) {
   return String(value || '')
@@ -148,4 +148,9 @@ async function scoreAnswers(job, qa) {
   return result
 }
 
-module.exports = { generateQuestions, scoreAnswers, PROMPT_VERSION }
+// True if a candidate's answer looks like an attempt to instruct the AI
+function isInjectionAttempt(text) {
+  return INJECTION_PATTERN.test(text || '')
+}
+
+module.exports = { generateQuestions, scoreAnswers, isInjectionAttempt, PROMPT_VERSION }
