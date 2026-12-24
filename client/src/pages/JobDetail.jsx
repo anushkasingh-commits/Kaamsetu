@@ -8,6 +8,12 @@ function scoreClass(score) {
   return 'badge badge-low'
 }
 
+// Wraps one value in quotes for CSV and doubles any quotes inside it
+function csvCell(value) {
+  const text = String(value === undefined || value === null ? '' : value)
+  return '"' + text.replace(/"/g, '""') + '"'
+}
+
 export default function JobDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
@@ -146,6 +152,73 @@ export default function JobDetail() {
     }
   }
 
+  // Builds a CSV file from the candidates on screen and downloads it
+  function downloadCandidates() {
+    const header = ['Name', 'Phone', 'Decision', 'Status', 'Score (out of 100)', 'Summary', 'Risks']
+    const rows = applications.map((a) => [
+      a.candidateName,
+      a.phone,
+      a.decision,
+      a.knockedOut ? 'Basic requirement not met' : a.evalStatus === 'done' ? 'Scored' : 'Not scored yet',
+      a.evalStatus === 'done' && !a.knockedOut ? a.evaluation.overall : '',
+      a.evalStatus === 'done' && !a.knockedOut ? a.evaluation.summary : '',
+      a.evalStatus === 'done' && !a.knockedOut ? (a.evaluation.risks || []).join('; ') : '',
+    ])
+
+    const lines = [header, ...rows].map((row) => row.map(csvCell).join(','))
+    const csv = lines.join('\r\n')
+
+    // Add a byte-order mark so Excel reads Hindi and other non-English text correctly
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' })
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(blob)
+    link.download = 'kaamsetu-candidates-' + id + '.csv'
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    URL.revokeObjectURL(link.href)
+  }
+
+  // Creates one CSV file for a single candidate: a row per question, plus a summary row
+  function downloadOneCandidate(a) {
+    const ev = a.evaluation || {}
+    const scores = ev.scores || []
+    const header = ['Candidate', 'Phone', 'Decision', 'Question', 'Skill', 'Answer', 'Score (out of 10)', 'Reason', 'Evidence']
+
+    const rows = (a.answers || []).map((ans, i) => {
+      const s = scores[i] || {}
+      return [a.candidateName, a.phone, a.decision, ans.question, ans.skill, ans.answer, s.score, s.reason, s.evidence]
+    })
+
+    rows.push([
+      a.candidateName,
+      a.phone,
+      a.decision,
+      'OVERALL',
+      '',
+      '',
+      ev.overall !== undefined ? ev.overall + ' (out of 100)' : '',
+      ev.summary || '',
+      (ev.risks || []).join('; '),
+    ])
+
+    const lines = [header, ...rows].map((row) => row.map(csvCell).join(','))
+    const csv = lines.join('\r\n')
+
+    // Make a safe file name from the candidate's name, plus a short id to keep it unique
+    const slug = (a.candidateName || 'candidate').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'candidate'
+    const filename = 'kaamsetu-' + slug + '-' + a._id.slice(-6) + '.csv'
+
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' })
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(blob)
+    link.download = filename
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    URL.revokeObjectURL(link.href)
+  }
+
   if (!job) {
     return <div>{error ? <div className='error'>{error}</div> : <p>Loading...</p>}</div>
   }
@@ -217,6 +290,17 @@ export default function JobDetail() {
         </p>
 
         {applications.length === 0 && <p className='muted'>No candidates yet.</p>}
+
+        {applications.length > 0 && (
+          <div>
+            <button className='btn btn-light' onClick={downloadCandidates}>
+              Download candidates (CSV)
+            </button>
+            <p className='muted'>
+              The file contains candidate names and phone numbers. Share it only with people who need it.
+            </p>
+          </div>
+        )}
 
         {applications.length > 0 && (
           <div>
@@ -295,6 +379,7 @@ export default function JobDetail() {
             <button className='btn btn-green' onClick={() => decide(a._id, 'shortlisted')}>Shortlist</button>
             <button className='btn btn-red' onClick={() => decide(a._id, 'rejected')}>Reject</button>
             <button className='btn btn-light' onClick={() => removeCandidate(a._id)}>Delete data</button>
+            <button className='btn btn-light' onClick={() => downloadOneCandidate(a)}>Download (CSV)</button>
 
             {openId === a._id && (
               <div style={{ marginTop: 12 }}>
