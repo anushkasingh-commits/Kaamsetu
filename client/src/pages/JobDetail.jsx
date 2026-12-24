@@ -18,12 +18,26 @@ export default function JobDetail() {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState('')
+  const [filter, setFilter] = useState('all')
 
   const applyLink = window.location.origin + '/apply/' + id
   const shareText = job
     ? job.title + ' job in ' + job.city + (job.pay ? ' (' + job.pay + ')' : '') + '. Apply here: ' + applyLink
     : ''
   const whatsappLink = 'https://wa.me/?text=' + encodeURIComponent(shareText)
+
+  // Counts for each filter button, from the list already loaded
+  const counts = {
+    all: applications.length,
+    pending: applications.filter((a) => a.decision === 'pending').length,
+    shortlisted: applications.filter((a) => a.decision === 'shortlisted').length,
+    rejected: applications.filter((a) => a.decision === 'rejected').length,
+  }
+
+  // The candidates to show, based on the chosen filter
+  const visibleApplications = filter === 'all'
+    ? applications
+    : applications.filter((a) => a.decision === filter)
 
   async function loadAll() {
     try {
@@ -204,7 +218,30 @@ export default function JobDetail() {
 
         {applications.length === 0 && <p className='muted'>No candidates yet.</p>}
 
-        {applications.map((a) => (
+        {applications.length > 0 && (
+          <div>
+            {[
+              { key: 'all', label: 'All' },
+              { key: 'pending', label: 'Pending' },
+              { key: 'shortlisted', label: 'Shortlisted' },
+              { key: 'rejected', label: 'Rejected' },
+            ].map((f) => (
+              <button
+                key={f.key}
+                className={filter === f.key ? 'btn' : 'btn btn-light'}
+                onClick={() => setFilter(f.key)}
+              >
+                {f.label} ({counts[f.key]})
+              </button>
+            ))}
+          </div>
+        )}
+
+        {applications.length > 0 && visibleApplications.length === 0 && (
+          <p className='muted'>No candidates in this group yet.</p>
+        )}
+
+        {visibleApplications.map((a) => (
           <div className='card candidate' key={a._id}>
             <div className='row'>
               <div>
