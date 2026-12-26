@@ -393,6 +393,7 @@ export default function JobDetail() {
                   return (
                     <div className='score-line' key={i}>
                       <strong>Q{i + 1}: {ans.question}</strong>
+                      {ans.timedOut && <span className='muted'> (time ran out)</span>}
                       <div>Answer: {ans.answer || '(no answer)'}</div>
                       {s && (
                         <div className='muted'>

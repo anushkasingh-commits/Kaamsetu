@@ -83,7 +83,7 @@ router.post('/:jobId', limiter(10, 10), async (req, res) => {
       return res.status(404).json({ message: 'This job is not accepting applications right now' })
     }
 
-    const { candidateName, phone, consent, knockout, answers, integrity } = req.body
+    const { candidateName, phone, consent, knockout, answers, timedOut, integrity } = req.body
 
     if (consent !== true) {
       return res.status(400).json({ message: 'Please accept the consent to continue' })
@@ -117,6 +117,7 @@ router.post('/:jobId', limiter(10, 10), async (req, res) => {
         question: q.text,
         skill: q.skill,
         answer: String(answers[i] || '').trim().slice(0, 1000),
+        timedOut: Array.isArray(timedOut) && timedOut[i] === true,
       })),
       evalStatus: knockedOut ? 'skipped' : 'failed',
       integrity: {

@@ -20,6 +20,7 @@ const applicationSchema = new mongoose.Schema(
         question: String,
         skill: String,
         answer: String,
+        timedOut: { type: Boolean, default: false },
       },
     ],
     // done = scored, failed = AI was busy (employer can re-run), skipped = failed a basic requirement

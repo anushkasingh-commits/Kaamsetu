@@ -2,6 +2,9 @@ import React, { useState, useEffect, useRef } from 'react'
 import { useParams } from 'react-router-dom'
 import { api } from '../api.js'
 
+// Time allowed for each interview question, in seconds (3 minutes)
+const TIME_LIMIT = 180
+
 export default function Apply() {
   const { jobId } = useParams()
   const [job, setJob] = useState(null)
@@ -11,10 +14,12 @@ export default function Apply() {
   const [consent, setConsent] = useState(false)
   const [knockout, setKnockout] = useState([])
   const [answers, setAnswers] = useState([])
+  const [timedOutFlags, setTimedOutFlags] = useState([])
   const [current, setCurrent] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [sending, setSending] = useState(false)
+  const [secondsLeft, setSecondsLeft] = useState(TIME_LIMIT)
 
   // Integrity counts. Kept in refs so the event handlers always see the latest value.
   const pastesRef = useRef(0)
@@ -64,6 +69,30 @@ export default function Apply() {
     }
   }, [step])
 
+  const questionIndex = answers.length
+  const finished = job ? questionIndex >= job.questions.length : false
+
+  // Each new question starts with a full timer
+  useEffect(() => {
+    if (step === 'chat') {
+      setSecondsLeft(TIME_LIMIT)
+    }
+  }, [step, questionIndex])
+
+  // Count the timer down once per second while a question is open
+  useEffect(() => {
+    if (step !== 'chat' || finished || sending) return undefined
+    const id = setInterval(() => setSecondsLeft((s) => s - 1), 1000)
+    return () => clearInterval(id)
+  }, [step, questionIndex, finished, sending])
+
+  // When the time runs out, save the answer as it stands and move on
+  useEffect(() => {
+    if (step === 'chat' && !finished && !sending && secondsLeft <= 0) {
+      saveAnswer(current, true)
+    }
+  }, [secondsLeft])
+
   // Pasting is turned off so answers must be typed
   function blockPaste(e) {
     e.preventDefault()
@@ -98,7 +127,7 @@ export default function Apply() {
     setStep('chat')
   }
 
-  async function submitAll(allAnswers) {
+  async function submitAll(allAnswers, flags) {
     setSending(true)
     setError('')
     try {
@@ -108,6 +137,7 @@ export default function Apply() {
         consent: consent,
         knockout: knockout,
         answers: allAnswers,
+        timedOut: flags,
         integrity: {
           pastes: pastesRef.current,
           leftPage: leftPageRef.current,
@@ -120,21 +150,36 @@ export default function Apply() {
     setSending(false)
   }
 
+  // Saves one answer. wasTimedOut is true when the time ran out before the candidate sent it.
+  function saveAnswer(text, wasTimedOut) {
+    const allAnswers = answers.concat([text.trim()])
+    const allFlags = timedOutFlags.concat([wasTimedOut])
+    setAnswers(allAnswers)
+    setTimedOutFlags(allFlags)
+    setCurrent('')
+    setError('')
+    setNotice(wasTimedOut ? 'Time is up for this question. Your answer was saved as it was.' : '')
+
+    // After the last question, send everything to the server
+    if (allAnswers.length === job.questions.length) {
+      submitAll(allAnswers, allFlags)
+    }
+  }
+
   function sendAnswer() {
     if (current.trim().length === 0) {
       setError('Please type your answer')
       return
     }
-    setError('')
-    setNotice('')
-    const allAnswers = answers.concat([current.trim()])
-    setAnswers(allAnswers)
-    setCurrent('')
+    saveAnswer(current, false)
+  }
 
-    // After the last question, send everything to the server
-    if (allAnswers.length === job.questions.length) {
-      submitAll(allAnswers)
-    }
+  // Shows the time left as m:ss
+  function formatTime(total) {
+    const safe = Math.max(total, 0)
+    const minutes = Math.floor(safe / 60)
+    const seconds = String(safe % 60).padStart(2, '0')
+    return minutes + ':' + seconds
   }
 
   if (step === 'loading') {
@@ -174,8 +219,8 @@ export default function Apply() {
         </div>
 
         <div className='notice'>
-          During the interview, pasting answers is turned off, and leaving this page is recorded
-          for the employer. Please answer in your own words.
+          During the interview, pasting answers is turned off, leaving this page is recorded for
+          the employer, and each question has 3 minutes. Please answer in your own words.
         </div>
 
         <label>Your name</label>
@@ -213,9 +258,6 @@ export default function Apply() {
   }
 
   // step === 'chat'
-  const questionIndex = answers.length
-  const finished = questionIndex >= job.questions.length
-
   return (
     <div className='card'>
       <h2>Interview for {job.title}</h2>
@@ -223,6 +265,12 @@ export default function Apply() {
         Question {Math.min(questionIndex + 1, job.questions.length)} of {job.questions.length}. Answer in{' '}
         {job.language}. Short answers are fine.
       </p>
+
+      {!finished && (
+        <p className='muted'>
+          Time left for this question: <strong>{formatTime(secondsLeft)}</strong>
+        </p>
+      )}
 
       {leftPageCount > 0 && (
         <div className='notice'>
@@ -236,7 +284,7 @@ export default function Apply() {
           return (
             <div key={i}>
               <div className='bubble bubble-bot'>{q.text}</div>
-              {answers[i] !== undefined && <div className='bubble bubble-me'>{answers[i]}</div>}
+              {answers[i] !== undefined && <div className='bubble bubble-me'>{answers[i] || '(no answer)'}</div>}
             </div>
           )
         })}
@@ -262,7 +310,7 @@ export default function Apply() {
 
       {finished && sending && <p>Submitting your answers...</p>}
       {finished && !sending && error && (
-        <button className='btn' onClick={() => submitAll(answers)}>Try submitting again</button>
+        <button className='btn' onClick={() => submitAll(answers, timedOutFlags)}>Try submitting again</button>
       )}
     </div>
   )
