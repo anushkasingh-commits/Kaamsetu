@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { useParams } from 'react-router-dom'
 import { api } from '../api.js'
 
@@ -13,7 +13,13 @@ export default function Apply() {
   const [answers, setAnswers] = useState([])
   const [current, setCurrent] = useState('')
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
   const [sending, setSending] = useState(false)
+
+  // Integrity counts. Kept in refs so the event handlers always see the latest value.
+  const pastesRef = useRef(0)
+  const leftPageRef = useRef(0)
+  const [leftPageCount, setLeftPageCount] = useState(0)
 
   useEffect(() => {
     async function loadJob() {
@@ -29,6 +35,45 @@ export default function Apply() {
     }
     loadJob()
   }, [jobId])
+
+  // While the interview is open, count each time the candidate leaves the page
+  useEffect(() => {
+    if (step !== 'chat') return undefined
+
+    // A tab switch can fire both events, so ignore a second count within 1.5 seconds
+    let lastCounted = 0
+    function count() {
+      const now = Date.now()
+      if (now - lastCounted < 1500) return
+      lastCounted = now
+      leftPageRef.current += 1
+      setLeftPageCount(leftPageRef.current)
+    }
+    function onVisibility() {
+      if (document.hidden) count()
+    }
+    function onBlur() {
+      count()
+    }
+
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('blur', onBlur)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('blur', onBlur)
+    }
+  }, [step])
+
+  // Pasting is turned off so answers must be typed
+  function blockPaste(e) {
+    e.preventDefault()
+    pastesRef.current += 1
+    setNotice('Pasting is turned off. Please type your answer.')
+  }
+
+  function blockDrop(e) {
+    e.preventDefault()
+  }
 
   function setKnockoutAnswer(index, value) {
     const copy = knockout.slice()
@@ -63,6 +108,10 @@ export default function Apply() {
         consent: consent,
         knockout: knockout,
         answers: allAnswers,
+        integrity: {
+          pastes: pastesRef.current,
+          leftPage: leftPageRef.current,
+        },
       })
       setStep('done')
     } catch (err) {
@@ -77,6 +126,7 @@ export default function Apply() {
       return
     }
     setError('')
+    setNotice('')
     const allAnswers = answers.concat([current.trim()])
     setAnswers(allAnswers)
     setCurrent('')
@@ -121,6 +171,11 @@ export default function Apply() {
           This interview is run by an AI assistant. It reads your answers and gives the employer
           a score and a short summary. The AI does not see your name or phone number. A person
           makes the final decision.
+        </div>
+
+        <div className='notice'>
+          During the interview, pasting answers is turned off, and leaving this page is recorded
+          for the employer. Please answer in your own words.
         </div>
 
         <label>Your name</label>
@@ -169,6 +224,12 @@ export default function Apply() {
         {job.language}. Short answers are fine.
       </p>
 
+      {leftPageCount > 0 && (
+        <div className='notice'>
+          You have left this page {leftPageCount} time{leftPageCount === 1 ? '' : 's'}. This is recorded for the employer.
+        </div>
+      )}
+
       <div className='chat-box'>
         {job.questions.map((q, i) => {
           if (i > questionIndex) return null
@@ -181,11 +242,18 @@ export default function Apply() {
         })}
       </div>
 
+      {notice && <div className='notice'>{notice}</div>}
       {error && <div className='error'>{error}</div>}
 
       {!finished && (
         <div>
-          <textarea value={current} onChange={(e) => setCurrent(e.target.value)} placeholder='Type your answer here' />
+          <textarea
+            value={current}
+            onChange={(e) => setCurrent(e.target.value)}
+            onPaste={blockPaste}
+            onDrop={blockDrop}
+            placeholder='Type your answer here'
+          />
           <button className='btn' onClick={sendAnswer}>
             {questionIndex === job.questions.length - 1 ? 'Send and finish' : 'Send'}
           </button>

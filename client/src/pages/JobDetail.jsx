@@ -346,6 +346,11 @@ export default function JobDetail() {
               </div>
             </div>
 
+            {a.integrity && (a.integrity.leftPage > 0 || a.integrity.pastes > 0) && (
+              <p style={{ color: '#e6c35c', fontSize: 14 }}>
+                Interview flags: left the page {a.integrity.leftPage} time(s), tried to paste {a.integrity.pastes} time(s).
+              </p>
+            )}
             {!a.knockedOut && a.evalStatus === 'done' && (
               <div>
                 <p>{a.evaluation.summary}</p>

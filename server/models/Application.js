@@ -40,6 +40,12 @@ const applicationSchema = new mongoose.Schema(
       promptVersion: String,
     },
     decision: { type: String, enum: ['pending', 'shortlisted', 'rejected'], default: 'pending' },
+    // Counts recorded in the candidate's browser during the interview.
+    // These are signals for the employer, not proof of cheating.
+    integrity: {
+      pastes: { type: Number, default: 0 },
+      leftPage: { type: Number, default: 0 },
+    },
   },
   { timestamps: true }
 )

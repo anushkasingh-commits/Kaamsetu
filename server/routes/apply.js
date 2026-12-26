@@ -19,6 +19,15 @@ function knockoutQuestions(job) {
   ]
 }
 
+// Turns a count sent by the browser into a safe whole number (0 if missing or invalid)
+function safeCount(value) {
+  const n = Number(value)
+  if (!Number.isFinite(n) || n < 0) {
+    return 0
+  }
+  return Math.min(Math.floor(n), 1000)
+}
+
 async function findOpenJob(jobId) {
   if (!mongoose.isValidObjectId(jobId)) {
     return null
@@ -74,7 +83,7 @@ router.post('/:jobId', limiter(10, 10), async (req, res) => {
       return res.status(404).json({ message: 'This job is not accepting applications right now' })
     }
 
-    const { candidateName, phone, consent, knockout, answers } = req.body
+    const { candidateName, phone, consent, knockout, answers, integrity } = req.body
 
     if (consent !== true) {
       return res.status(400).json({ message: 'Please accept the consent to continue' })
@@ -110,6 +119,10 @@ router.post('/:jobId', limiter(10, 10), async (req, res) => {
         answer: String(answers[i] || '').trim().slice(0, 1000),
       })),
       evalStatus: knockedOut ? 'skipped' : 'failed',
+      integrity: {
+        pastes: safeCount(integrity && integrity.pastes),
+        leftPage: safeCount(integrity && integrity.leftPage),
+      },
     })
 
     // Candidates who fail a basic requirement are not sent to the AI (saves AI usage)
