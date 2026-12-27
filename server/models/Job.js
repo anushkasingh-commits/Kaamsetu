@@ -1,5 +1,5 @@
 // Defines a job post. Each job belongs to one employer.
-// The questions array will be filled by the AI later.
+// The questions array is filled by the AI, and status says whether candidates can apply.
 
 const mongoose = require('mongoose')
 
@@ -17,7 +17,7 @@ const jobSchema = new mongoose.Schema(
         skill: String,
       },
     ],
-    status: { type: String, default: 'open' },
+    status: { type: String, enum: ['open', 'closed'], default: 'open' },
   },
   { timestamps: true }
 )

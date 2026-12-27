@@ -1,4 +1,8 @@
-/* KaamSetu: simple dark layout with the blue palette. */
+/* KaamSetu styles.
+   Colours live in the two blocks below. The dark theme is the default.
+   The light theme overrides the same names when data-theme="light" is set on <html>. */
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
 :root {
   --bg: #020a10;
@@ -8,21 +12,59 @@
   --muted: #679db2;
   --line: rgba(138, 215, 251, 0.2);
   --accent: #00aaf8;
-  --accent-dark: #03303f;
-  --danger: #ff6b6b;
+  --on-accent: #03303f;
+  --danger: #ff7b7b;
+  --input-bg: #020a10;
+  --hover: rgba(138, 215, 251, 0.12);
+  --chat-bot: rgba(138, 215, 251, 0.08);
+  --notice-bg: rgba(0, 170, 248, 0.1);
+  --error-bg: rgba(255, 107, 107, 0.1);
+  --link: #8ad7fb;
+  --card-shadow: none;
+}
+
+[data-theme='light'] {
+  --bg: #ffffff;
+  --panel: #f6fbfe;
+  --ink: #0b2a36;
+  --ink-soft: #1d5970;
+  --muted: #4f7585;
+  --line: #d3e6ef;
+  --accent: #0077b6;
+  --on-accent: #ffffff;
+  --danger: #c0392b;
+  --input-bg: #ffffff;
+  --hover: rgba(0, 119, 182, 0.08);
+  --chat-bot: #eef7fb;
+  --notice-bg: #e8f4fb;
+  --error-bg: #fdecea;
+  --link: #0077b6;
+  --card-shadow: 0 1px 3px rgba(11, 42, 54, 0.06);
 }
 
 * {
   box-sizing: border-box;
 }
 
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
 body {
   margin: 0;
   min-height: 100vh;
-  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-family: 'Inter', 'Helvetica Neue', Helvetica, Arial, sans-serif;
   color: var(--ink);
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
+  line-height: 1.5;
+}
+
+img,
+svg,
+video {
+  max-width: 100%;
+  height: auto;
 }
 
 .container {
@@ -67,22 +109,29 @@ textarea {
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
-  padding: 16px 28px;
+  gap: 8px 16px;
+  padding: 14px 28px;
   background: var(--bg);
   border-bottom: 1px solid var(--line);
   color: var(--ink);
   font-size: 15px;
 }
 
+.nav-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+
 .navbar a,
 .link-button {
   color: var(--ink);
   text-decoration: none;
-  margin-left: 20px;
+  margin-left: 14px;
   background: none;
   border: none;
-  padding: 4px 0;
+  padding: 6px 2px;
   font: inherit;
   cursor: pointer;
   border-bottom: 1px solid transparent;
@@ -94,12 +143,46 @@ textarea {
   border-bottom-color: var(--accent);
 }
 
+.navbar a:focus-visible,
+.link-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .navbar .brand {
   margin-left: 0;
   font-size: 20px;
-  font-weight: 700;
+  font-weight: 800;
   color: var(--accent);
   border-bottom-color: transparent;
+}
+
+.nav-user {
+  color: var(--muted);
+  margin-left: 14px;
+  font-size: 14px;
+}
+
+.theme-toggle {
+  margin-left: 14px;
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.theme-toggle:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.theme-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 /* ---------- Cards and headings ---------- */
@@ -107,9 +190,10 @@ textarea {
 .card {
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 14px;
   padding: 24px;
   margin-bottom: 20px;
+  box-shadow: var(--card-shadow);
 }
 
 h1,
@@ -119,6 +203,7 @@ h3 {
   color: var(--ink);
   font-weight: 700;
   letter-spacing: -0.01em;
+  line-height: 1.25;
 }
 
 h2 {
@@ -130,7 +215,7 @@ h3 {
 }
 
 a {
-  color: var(--ink-soft);
+  color: var(--link);
 }
 
 /* ---------- Home ---------- */
@@ -149,7 +234,7 @@ a {
 }
 
 .hero-title {
-  font-size: 40px;
+  font-size: clamp(28px, 4.5vw, 40px);
   line-height: 1.15;
   margin: 0 0 16px;
 }
@@ -222,16 +307,17 @@ select {
   padding: 11px 12px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  font-size: 15px;
+  font-size: 16px;
   font-family: inherit;
-  background: var(--bg);
+  background: var(--input-bg);
   color: var(--ink);
 }
 
 input:focus,
 textarea:focus,
 select:focus {
-  outline: none;
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
   border-color: var(--accent);
 }
 
@@ -265,25 +351,27 @@ input[type='radio'] {
 .btn {
   display: inline-block;
   background: var(--accent);
-  color: var(--accent-dark);
+  color: var(--on-accent);
   border: 1px solid var(--accent);
   border-radius: 8px;
   padding: 11px 18px;
   font: inherit;
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 600;
   margin-top: 12px;
   margin-right: 8px;
   text-decoration: none;
+  text-align: center;
+  line-height: 1.2;
 }
 
 .btn:hover {
-  filter: brightness(1.1);
+  filter: brightness(1.08);
 }
 
 .btn:focus-visible {
-  outline: 2px solid var(--ink-soft);
-  outline-offset: 2px;
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 
 .btn:disabled {
@@ -304,7 +392,7 @@ input[type='radio'] {
 }
 
 .btn-light:hover {
-  background: rgba(138, 215, 251, 0.1);
+  background: var(--hover);
   filter: none;
 }
 
@@ -321,27 +409,27 @@ input[type='radio'] {
 }
 
 .btn-red:hover {
-  background: rgba(255, 107, 107, 0.1);
+  background: var(--error-bg);
   filter: none;
 }
 
 /* ---------- Messages and badges ---------- */
 
 .error {
-  background: rgba(255, 107, 107, 0.1);
+  background: var(--error-bg);
   color: var(--danger);
   padding: 10px 12px;
-  border: 1px solid rgba(255, 107, 107, 0.4);
+  border: 1px solid var(--danger);
   border-radius: 8px;
   margin: 12px 0;
   font-weight: 600;
 }
 
 .notice {
-  background: rgba(0, 170, 248, 0.1);
+  background: var(--notice-bg);
   color: var(--ink);
   padding: 10px 12px;
-  border: 1px solid rgba(0, 170, 248, 0.4);
+  border: 1px solid var(--accent);
   border-radius: 8px;
   margin: 12px 0;
 }
@@ -350,6 +438,11 @@ input[type='radio'] {
   color: var(--muted);
   font-size: 14px;
   line-height: 1.5;
+}
+
+.risk-text {
+  color: var(--danger);
+  font-size: 14px;
 }
 
 .row {
@@ -373,12 +466,12 @@ input[type='radio'] {
 .badge-high {
   background: var(--accent);
   border-color: var(--accent);
-  color: var(--accent-dark);
+  color: var(--on-accent);
 }
 
 .badge-mid {
-  border-color: #e6c35c;
-  color: #e6c35c;
+  border-color: #b7860b;
+  color: #b7860b;
 }
 
 .badge-low {
@@ -402,16 +495,17 @@ input[type='radio'] {
   line-height: 1.5;
   font-size: 15px;
   border-radius: 12px;
+  overflow-wrap: anywhere;
 }
 
 .bubble-bot {
-  background: rgba(138, 215, 251, 0.08);
+  background: var(--chat-bot);
   border: 1px solid var(--line);
 }
 
 .bubble-me {
   background: var(--accent);
-  color: var(--accent-dark);
+  color: var(--on-accent);
   margin-left: auto;
 }
 
@@ -422,7 +516,7 @@ input[type='radio'] {
 }
 
 .link-box {
-  background: var(--bg);
+  background: var(--input-bg);
   border: 1px solid var(--line);
   border-radius: 8px;
   padding: 10px;
@@ -435,24 +529,98 @@ input[type='radio'] {
   background: var(--panel);
 }
 
-/* ---------- Small screens ---------- */
+/* ---------- Footer ---------- */
+
+.site-footer {
+  margin-top: 48px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.site-footer p {
+  margin: 0 0 8px;
+}
+
+.site-footer a {
+  color: var(--link);
+}
+
+/* ---------- Touch screens: bigger tap targets ---------- */
+
+@media (pointer: coarse) {
+  .btn,
+  .theme-toggle,
+  .link-button,
+  .navbar a {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  input,
+  textarea,
+  select {
+    min-height: 44px;
+  }
+}
+
+/* ---------- Tablets and phones ---------- */
 
 @media (max-width: 800px) {
+  .container {
+    padding: 20px 16px 60px;
+  }
   .hero {
     padding: 26px 22px;
-  }
-  .hero-title {
-    font-size: 30px;
   }
   .steps,
   .promise-list {
     grid-template-columns: 1fr;
   }
   .navbar {
-    padding: 14px 16px;
+    padding: 12px 16px;
   }
   .navbar a,
   .link-button {
-    margin-left: 14px;
+    margin-left: 10px;
+  }
+  .nav-user {
+    display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  h2 {
+    font-size: 21px;
+  }
+  .card {
+    padding: 18px;
+  }
+  .hero-actions .btn,
+  .hero-actions a {
+    flex: 1 1 100%;
+    text-align: center;
+  }
+  .row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .bubble {
+    max-width: 95%;
+  }
+  .navbar .brand {
+    font-size: 18px;
+  }
+}
+
+/* Respect visitors who prefer less motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
   }
 }

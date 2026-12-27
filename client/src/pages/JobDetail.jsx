@@ -25,6 +25,8 @@ export default function JobDetail() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState('')
   const [filter, setFilter] = useState('all')
+  const [editing, setEditing] = useState(false)
+  const [form, setForm] = useState({ title: '', city: '', pay: '', requirements: '', language: 'Hinglish' })
 
   const applyLink = window.location.origin + '/apply/' + id
   const shareText = job
@@ -113,6 +115,51 @@ export default function JobDetail() {
     if (navigator.clipboard) {
       navigator.clipboard.writeText(applyLink)
       setMessage('Link copied. Share it with candidates.')
+    }
+  }
+
+  function startEditing() {
+    setForm({
+      title: job.title,
+      city: job.city,
+      pay: job.pay || '',
+      requirements: job.requirements || '',
+      language: job.language || 'Hinglish',
+    })
+    setEditing(true)
+    setError('')
+    setMessage('')
+  }
+
+  function changeForm(field, value) {
+    setForm({ ...form, [field]: value })
+  }
+
+  async function saveJobDetails(e) {
+    e.preventDefault()
+    setError('')
+    setMessage('')
+    try {
+      const data = await api('/jobs/' + id, 'PATCH', form)
+      setJob(data)
+      setEditing(false)
+      setMessage('Job details saved.')
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  async function setJobStatus(status) {
+    setError('')
+    setMessage('')
+    try {
+      const data = await api('/jobs/' + id, 'PATCH', { status })
+      setJob(data)
+      setMessage(status === 'closed'
+        ? 'Job closed. The apply link now says it is no longer accepting applications.'
+        : 'Job reopened. Candidates can apply again.')
+    } catch (err) {
+      setError(err.message)
     }
   }
 
@@ -233,7 +280,47 @@ export default function JobDetail() {
           {job.city} {job.pay ? ' | ' + job.pay : ''} | Interview language: {job.language}
         </p>
         <p>{job.requirements}</p>
+        <p>
+          <span className={job.status === 'closed' ? 'badge badge-low' : 'badge badge-high'}>
+            {job.status === 'closed' ? 'Closed' : 'Open'}
+          </span>
+        </p>
+        <div>
+          <button className='btn btn-light' onClick={startEditing}>Edit job details</button>
+          {job.status === 'closed'
+            ? <button className='btn btn-green' onClick={() => setJobStatus('open')}>Reopen job</button>
+            : <button className='btn btn-red' onClick={() => setJobStatus('closed')}>Close job</button>}
+        </div>
       </div>
+
+      {editing && (
+        <div className='card'>
+          <h3>Edit job details</h3>
+          <form onSubmit={saveJobDetails}>
+            <label>Job title</label>
+            <input value={form.title} onChange={(e) => changeForm('title', e.target.value)} />
+
+            <label>City</label>
+            <input value={form.city} onChange={(e) => changeForm('city', e.target.value)} />
+
+            <label>Pay (optional)</label>
+            <input value={form.pay} onChange={(e) => changeForm('pay', e.target.value)} />
+
+            <label>What are you looking for?</label>
+            <textarea value={form.requirements} onChange={(e) => changeForm('requirements', e.target.value)} />
+
+            <label>Language of the interview</label>
+            <select value={form.language} onChange={(e) => changeForm('language', e.target.value)}>
+              <option>Hinglish</option>
+              <option>Hindi</option>
+              <option>English</option>
+            </select>
+
+            <button className='btn' type='submit'>Save changes</button>
+            <button className='btn btn-light' type='button' onClick={() => setEditing(false)}>Cancel</button>
+          </form>
+        </div>
+      )}
 
       {error && <div className='error'>{error}</div>}
       {message && <div className='notice'>{message}</div>}
@@ -268,6 +355,9 @@ export default function JobDetail() {
 
       <div className='card'>
         <h3>2. Share the apply link</h3>
+        {job.status === 'closed' && (
+          <p className='muted'>This job is closed. The apply link shows that no applications are accepted.</p>
+        )}
         {job.questions.length === 0 ? (
           <p className='muted'>Generate and save questions first. Then the link will work.</p>
         ) : (
@@ -358,7 +448,7 @@ export default function JobDetail() {
                   <p className='muted'>Strengths: {a.evaluation.strengths.join(', ')}</p>
                 )}
                 {a.evaluation.risks.length > 0 && (
-                  <p style={{ color: '#991b1b', fontSize: 14 }}>Risks: {a.evaluation.risks.join(', ')}</p>
+                  <p className='risk-text'>Risks: {a.evaluation.risks.join(', ')}</p>
                 )}
               </div>
             )}

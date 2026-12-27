@@ -1,5 +1,6 @@
 import React from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
+import ThemeToggle from './ThemeToggle.jsx'
 
 export default function Navbar() {
   const navigate = useNavigate()
@@ -8,7 +9,7 @@ export default function Navbar() {
   const token = localStorage.getItem('token')
   const name = localStorage.getItem('name')
 
-  // Candidates on the apply page only see the logo
+  // Candidates on the apply page only see the logo and the theme switch
   const onApplyPage = location.pathname.startsWith('/apply')
 
   function logout() {
@@ -20,23 +21,26 @@ export default function Navbar() {
   return (
     <div className='navbar'>
       <Link to='/' className='brand'>KaamSetu</Link>
-      {!onApplyPage && (
-        <div>
-          <Link to='/jobs'>Open jobs</Link>
-          {token ? (
-            <>
-              <Link to='/dashboard'>Dashboard</Link>
-              <span className='muted' style={{ color: '#ddd6fe', marginLeft: 16 }}>{name}</span>
-              <button className='link-button' onClick={logout}>Logout</button>
-            </>
-          ) : (
-            <>
-              <Link to='/login'>Login</Link>
-              <Link to='/register'>Register</Link>
-            </>
-          )}
-        </div>
-      )}
+      <div className='nav-links'>
+        {!onApplyPage && (
+          <>
+            <Link to='/jobs'>Open jobs</Link>
+            {token ? (
+              <>
+                <Link to='/dashboard'>Dashboard</Link>
+                <span className='nav-user'>{name}</span>
+                <button className='link-button' onClick={logout}>Logout</button>
+              </>
+            ) : (
+              <>
+                <Link to='/login'>Login</Link>
+                <Link to='/register'>Register</Link>
+              </>
+            )}
+          </>
+        )}
+        <ThemeToggle />
+      </div>
     </div>
   )
 }

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams, Link } from 'react-router-dom'
 import { api } from '../api.js'
 
 // Time allowed for each interview question, in seconds (3 minutes)
@@ -222,6 +222,10 @@ export default function Apply() {
           During the interview, pasting answers is turned off, leaving this page is recorded for
           the employer, and each question has 3 minutes. Please answer in your own words.
         </div>
+
+        <p className='muted'>
+          Read how your information is used in the <Link to='/privacy'>privacy notice</Link>.
+        </p>
 
         <label>Your name</label>
         <input value={name} onChange={(e) => setName(e.target.value)} />

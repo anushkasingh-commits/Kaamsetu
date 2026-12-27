@@ -9,6 +9,9 @@ const { generateQuestions } = require('../utils/aiTasks')
 
 const router = express.Router()
 
+const LANGUAGES = ['Hinglish', 'Hindi', 'English']
+const STATUSES = ['open', 'closed']
+
 // Finds a job only if it belongs to the logged-in employer
 async function findMyJob(req) {
   if (!mongoose.isValidObjectId(req.params.id)) {
@@ -71,6 +74,62 @@ router.get('/:id', auth, async (req, res) => {
       return res.status(404).json({ message: 'Job not found' })
     }
 
+    res.json(job)
+  } catch (err) {
+    res.status(500).json({ message: err.message })
+  }
+})
+
+// Edit a job's details, or open/close it. Only the fields sent are changed.
+router.patch('/:id', auth, async (req, res) => {
+  try {
+    const job = await findMyJob(req)
+
+    if (!job) {
+      return res.status(404).json({ message: 'Job not found' })
+    }
+
+    const { title, city, pay, requirements, language, status } = req.body
+
+    if (title !== undefined) {
+      const cleanTitle = String(title).trim().slice(0, 100)
+      if (!cleanTitle) {
+        return res.status(400).json({ message: 'Job title cannot be empty' })
+      }
+      job.title = cleanTitle
+    }
+
+    if (city !== undefined) {
+      const cleanCity = String(city).trim().slice(0, 60)
+      if (!cleanCity) {
+        return res.status(400).json({ message: 'City cannot be empty' })
+      }
+      job.city = cleanCity
+    }
+
+    if (pay !== undefined) {
+      job.pay = String(pay).trim().slice(0, 60)
+    }
+
+    if (requirements !== undefined) {
+      job.requirements = String(requirements).trim().slice(0, 500)
+    }
+
+    if (language !== undefined) {
+      if (!LANGUAGES.includes(language)) {
+        return res.status(400).json({ message: 'Language must be Hinglish, Hindi or English' })
+      }
+      job.language = language
+    }
+
+    if (status !== undefined) {
+      if (!STATUSES.includes(status)) {
+        return res.status(400).json({ message: 'Status must be open or closed' })
+      }
+      job.status = status
+    }
+
+    await job.save()
     res.json(job)
   } catch (err) {
     res.status(500).json({ message: err.message })
