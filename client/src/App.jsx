@@ -9,6 +9,7 @@ import Dashboard from './pages/Dashboard.jsx'
 import JobDetail from './pages/JobDetail.jsx'
 import Apply from './pages/Apply.jsx'
 import Jobs from './pages/Jobs.jsx'
+import HowItWorks from './pages/HowItWorks.jsx'
 import Privacy from './pages/Privacy.jsx'
 import NotFound from './pages/NotFound.jsx'
 
@@ -25,6 +26,7 @@ export default function App() {
           <Route path='/jobs/:id' element={<JobDetail />} />
           <Route path='/jobs' element={<Jobs />} />
           <Route path='/apply/:jobId' element={<Apply />} />
+          <Route path='/how-it-works' element={<HowItWorks />} />
           <Route path='/privacy' element={<Privacy />} />
           <Route path='*' element={<NotFound />} />
         </Routes>

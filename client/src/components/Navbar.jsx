@@ -24,6 +24,7 @@ export default function Navbar() {
       <div className='nav-links'>
         {!onApplyPage && (
           <>
+            <Link to='/how-it-works'>How it works</Link>
             <Link to='/jobs'>Open jobs</Link>
             {token ? (
               <>

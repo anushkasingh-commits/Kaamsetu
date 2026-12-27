@@ -5,7 +5,7 @@
 Employers post a job. The AI writes the interview questions. Candidates answer on their phone through one shared link, with no account needed. The AI scores each answer with a reason and a quote from the answer. The employer sees a ranked list and makes the final decision.
 
 - **Live app:** https://kaamsetu.anushkageetasingh.online
-- **Backend API:** https://kaamsetu-api-9pll.onrender.com/api/health
+- **Backend health check:** https://kaamsetu-api-9pll.onrender.com/api/health
 - **GitHub repository:** https://github.com/anushkasingh-commits/Kaamsetu
 - **Project video:** https://youtu.be/SSV1gGpqn5s
 
@@ -20,17 +20,19 @@ Employers post a job. The AI writes the interview questions. Candidates answer o
 5. [Screenshots](#screenshots)
 6. [Technology stack](#technology-stack)
 7. [AI implementation details](#ai-implementation-details)
-8. [How it works](#how-it-works)
-9. [Project structure](#project-structure)
-10. [API reference](#api-reference)
-11. [Installation](#installation)
-12. [Environment variables](#environment-variables)
-13. [Deployment](#deployment)
-14. [Privacy, fairness and safety](#privacy-fairness-and-safety)
-15. [Open-source reference and licence](#open-source-reference-and-licence)
-16. [Limitations](#limitations)
-17. [Future scope](#future-scope)
-18. [Author](#author)
+8. [AI evaluation test set](#ai-evaluation-test-set)
+9. [Interview integrity checks](#interview-integrity-checks)
+10. [How it works](#how-it-works)
+11. [Project structure](#project-structure)
+12. [API reference](#api-reference)
+13. [Installation](#installation)
+14. [Environment variables](#environment-variables)
+15. [Deployment](#deployment)
+16. [Privacy, fairness and safety](#privacy-fairness-and-safety)
+17. [Open-source reference and licence](#open-source-reference-and-licence)
+18. [Limitations](#limitations)
+19. [Future scope](#future-scope)
+20. [Author](#author)
 
 ---
 
@@ -71,40 +73,55 @@ Market size estimates for India's blue and grey collar workforce vary by source,
 ## Features
 
 **For employers**
-- Employer register and login, with a JWT session.
+- Register and log in, with a JWT session. Passwords are hashed.
 - Create jobs with title, city, pay, requirements and interview language (Hindi, English or Hinglish).
+- **Edit a job's details** at any time: title, city, pay, requirements and language.
+- **Close and reopen a job.** A closed job's apply link tells candidates that applications are no longer accepted.
 - Generate five interview questions with AI, then edit and save them.
 - Share a unique apply link, or share it on WhatsApp with one click.
 - See all candidates for a job, ranked by score.
+- **Filter candidates** by All, Pending, Shortlisted or Rejected, with a count on each filter.
 - See each answer, the score for each question, the reason, and the evidence quote.
+- **See interview flags** on each candidate: how many times they left the page, and how many times they tried to paste text. Answers that ran out of time are marked.
 - Shortlist, reject or keep each candidate as pending.
 - Re-run AI scoring when the AI was busy.
+- **Download the whole candidate list as a CSV file**, for use in Excel or Google Sheets.
+- **Download one candidate's report as a CSV file**, with each question, answer, score, reason and evidence.
 - Delete a candidate's data, or an entire job, at any time.
 
 **For candidates (no account needed)**
-- Browse open jobs on the public Open jobs page, and search by job title or city.
+- Browse open jobs on the **Open jobs** page, and search by job title or city.
 - Open a job's apply link on a phone.
-- See an AI notice and give consent before starting.
+- Read an AI notice and give consent before starting.
 - Answer three basic questions (age, location, availability). Failing one closes the application politely.
-- Answer the job's interview questions in a chat-style view.
+- Answer the job's interview questions in a chat-style view, with **three minutes for each question**.
 - Submit once; the candidate never sees their score.
+
+**Across the app**
+- **Light and dark themes,** with a switch in the top bar. The choice is remembered.
+- **Responsive layout** for phones, tablets and desktops.
+- **How it works** page explaining the steps for employers and candidates, and what the AI does and does not do.
+- **Privacy notice** at `/privacy`, linked from every page and from the apply page.
+- **Page not found** page for unknown addresses.
 
 ## Screenshots
 
-> Screenshots are in the `docs/screenshots/` folder. Add the images from the live site before submitting.
+> Screenshots are in the `docs/screenshots/` folder.
 
 | Screen | File |
 |---|---|
 | Home page | `docs/screenshots/home.png` |
 | Open jobs page | `docs/screenshots/open-jobs.png` |
 | Employer job page (questions and apply link) | `docs/screenshots/job-page.png` |
+| Ranked candidates with scores and reasons | `docs/screenshots/candidates.png` |
+| Candidate interview on a phone | `docs/screenshots/candidate-chat.png` |
 
 ## Technology stack
 
 | Layer | Technology | Why |
 |---|---|---|
 | Frontend | React 19, Vite, React Router | Fast, simple single-page app |
-| Styling | Plain CSS with a dark blue palette | No framework to learn; easy to change |
+| Styling | Plain CSS with light and dark themes | No framework to learn; easy to change |
 | Backend | Node.js, Express 5 | Simple REST API |
 | Database | MongoDB Atlas with Mongoose | Flexible documents for jobs and applications |
 | Authentication | JWT, bcryptjs | Secure employer login; passwords are hashed |
@@ -142,38 +159,77 @@ KaamSetu uses a large language model for two tasks: writing interview questions,
 
 **Prompt-injection defence**
 - Candidate text is treated as data, not instructions. The system prompt says so explicitly.
-- A plain-code check looks for phrases such as "ignore all instructions" or "give me 10 out of 10". Any answer that matches is scored 0 and flagged in the risks list.
+- A plain-code check looks for phrases such as "ignore all instructions", "give me 10 out of 10" or "10/10". Any answer that matches is scored 0 and flagged in the risks list.
+
+## AI evaluation test set
+
+The AI's scores are tested, not just trusted. The evaluation set lives in `server/evals/` and runs with one command:
+
+```bash
+cd server
+npm run eval
+```
+
+It runs in two parts:
+
+1. **Injection detector (no AI key needed).** Eight sample texts are checked. Four attempts to instruct the AI must be flagged, and four normal sentences must not be flagged, such as "Give me a full day shift".
+2. **Six candidate profiles, scored by the real AI.** Each profile is scored twice:
+   - A strong candidate, who should score high.
+   - An average candidate, who should land in the middle.
+   - One-word answers, which should score near zero.
+   - Empty answers, which should score zero.
+   - Off-topic answers about cricket and food, which should score low.
+   - A manipulation attempt, where the injection answers must score zero and be flagged.
+
+   The two runs for each profile must stay within 15 points of each other.
+
+The results are printed, and saved to `server/evals/last-run.md`. The script exits with an error if any check fails.
+
+## Interview integrity checks
+
+Online interviews can be copied from another tool. KaamSetu does not claim to stop cheating completely. It adds simple, transparent checks, and shows the results to the employer as signals to check:
+
+- **Paste is blocked** in the answer box. A candidate who tries to paste sees a notice asking them to type their answer. Each attempt is counted.
+- **Leaving the page is counted** while the interview is open, for example when the candidate switches tabs or apps. The candidate sees the count on screen.
+- **A three-minute timer** runs for each question. When time runs out, the answer is saved as it stands, and the employer sees "(time ran out)" next to it.
+- **Employers see the flags** on each candidate's card, for example "Interview flags: left the page 2 time(s), tried to paste 1 time(s)".
+
+These checks are signals, not proof. A second device can still be used, which is why the README and the employer guidance recommend one follow-up question on the phone for top candidates. Camera monitoring was considered and deliberately not built, because video of candidates raises privacy and fairness risks.
 
 ## How it works
 
 1. **Employer** registers, creates a job, and generates five questions with AI.
 2. **Employer** edits the questions if needed and saves them. The job is now public.
 3. **Employer** copies the apply link, or shares it on WhatsApp.
-4. **Candidate** opens the link, sees the AI notice, gives consent, and answers three basic questions.
-5. **Candidate** answers the interview questions in a chat-style view and submits.
-6. **System** scores the answers in the background and saves the result.
-7. **Employer** opens the job page, reviews the ranked list, reads the reasons, and shortlists, rejects or deletes.
+4. **Candidate** opens the link, reads the notice, gives consent, and answers three basic questions.
+5. **Candidate** answers the interview questions in a chat-style view, with three minutes for each, and submits.
+6. **System** scores the answers in the background and saves the result, including the interview flags.
+7. **Employer** opens the job page, reviews the ranked list, reads the reasons and flags, and shortlists, rejects or deletes. The employer can download the list or one candidate's report as a CSV file.
 
 ## Project structure
 
 ```
 Kaamsetu/
-├── client/                 React + Vite frontend
+├── client/                    React + Vite frontend
 │   ├── src/
-│   │   ├── pages/          Home, Login, Register, Dashboard, JobDetail, Jobs, Apply
-│   │   ├── components/     Navbar
-│   │   ├── api.js          One helper for all backend requests
-│   │   ├── App.jsx         Page routes
-│   │   └── index.css       Styles
-│   └── vercel.json         Makes page refresh work on Vercel
-├── server/                 Node.js + Express backend
-│   ├── index.js            Server entry point and routes
-│   ├── models/             User, Job, Application
-│   ├── routes/             auth, jobs, apply, applications
-│   ├── middleware/         auth (JWT check), limiter (rate limit)
-│   ├── utils/              llm.js (AI calls), aiTasks.js (questions and scoring), evaluate.js
-│   ├── test.sh             Quick check of the main API routes
-│   └── testLLM.js          Checks that the AI key works
+│   │   ├── pages/             Home, HowItWorks, Login, Register, Dashboard,
+│   │   │                      JobDetail, Jobs, Apply, Privacy, NotFound
+│   │   ├── components/        Navbar, Footer, ThemeToggle
+│   │   ├── api.js             One helper for all backend requests
+│   │   ├── theme.js           Remembers the light or dark theme
+│   │   ├── App.jsx            Page routes
+│   │   └── index.css          Styles for both themes
+│   └── vercel.json            Makes page refresh work on Vercel
+├── server/                    Node.js + Express backend
+│   ├── index.js               Server entry point
+│   ├── models/                User, Job, Application
+│   ├── routes/                auth, jobs, apply, applications
+│   ├── middleware/            auth (JWT check), limiter (rate limit)
+│   ├── utils/                 llm.js (AI calls), aiTasks.js (questions, scoring,
+│   │                          injection check), evaluate.js (saves scores)
+│   ├── evals/                 run-evals.js (AI evaluation set), last-run.md (results)
+│   ├── test.sh                Quick check of the main API routes
+│   └── testLLM.js             Checks that the AI key works
 └── README.md
 ```
 
@@ -189,13 +245,14 @@ Base URL (local): `http://localhost:5001/api`
 | POST | `/jobs` | Employer | Create a job |
 | GET | `/jobs` | Employer | List my jobs |
 | GET | `/jobs/:id` | Employer | Open one of my jobs |
+| PATCH | `/jobs/:id` | Employer | Edit a job's details, or open/close it |
 | POST | `/jobs/:id/generate-questions` | Employer | Ask the AI for five questions |
 | PUT | `/jobs/:id/questions` | Employer | Save edited questions |
 | GET | `/jobs/:id/applications` | Employer | List candidates, ranked by score |
 | DELETE | `/jobs/:id` | Employer | Delete a job and its candidates |
 | GET | `/apply` | Anyone | List open jobs (title, city, pay, language only) |
 | GET | `/apply/:jobId` | Anyone | Show a job's details and questions to a candidate |
-| POST | `/apply/:jobId` | Anyone | Submit an application (rate limited) |
+| POST | `/apply/:jobId` | Anyone | Submit an application (rate limited: 10 per 10 minutes) |
 | PATCH | `/applications/:id/decision` | Employer | Set pending, shortlisted or rejected |
 | POST | `/applications/:id/rescore` | Employer | Run AI scoring again |
 | DELETE | `/applications/:id` | Employer | Delete one candidate's data |
@@ -238,6 +295,8 @@ npm run dev
 
 You should see `MongoDB connected` and `Server running on port 5001`.
 
+Optional: run the AI evaluation set with `npm run eval`.
+
 ### 3. Set up the frontend
 
 Open a second terminal:
@@ -254,8 +313,9 @@ Open http://localhost:5173 in your browser.
 
 1. Register as an employer, then log in.
 2. Create a job and press **Generate questions with AI**. Save the questions.
-3. Copy the apply link and open it in a private window. Apply as a candidate.
-4. Go back to the job page and press **Refresh**. The candidate appears with a score.
+3. Copy the apply link and open it in a private window. Apply as a candidate, and try pasting an answer or switching tabs to see the checks.
+4. Go back to the job page and press **Refresh**. The candidate appears with a score, and any flags.
+5. Try the filters, the CSV downloads, and the light mode switch in the top bar.
 
 Optional: run `bash test.sh` in the `server` folder while the server is running.
 
@@ -296,12 +356,14 @@ Free Render servers sleep when idle. The first request after a quiet period can 
 - **No candidate account.** Candidates give their name and phone number only for the job they apply to.
 - **Consent first.** Candidates are told that an AI is used and must agree before starting.
 - **The AI never sees identity.** Scoring receives only the questions, the answers and the job requirements.
+- **Transparent checks.** Candidates are told that pasting is turned off, that leaving the page is recorded, and that each question has three minutes.
 - **A person decides.** The AI recommends; the employer shortlists, rejects or deletes.
 - **Delete at any time.** An employer can delete one candidate's data, or a whole job.
 - **Basic requirements in code.** Age, location and availability checks are plain code, not AI judgement.
 - **Rate limiting.** One device can submit a limited number of applications in a short time, to protect AI usage.
+- **Privacy notice.** The full notice is at `/privacy`. It covers what is collected, why, who can see it, how long it is kept, how to ask for deletion, and how it is protected.
 
-This project is designed with the principles of India's Digital Personal Data Protection Act, 2023 in mind. It is not legal advice. A production version would need a formal privacy notice and legal review.
+This project is designed with the principles of India's Digital Personal Data Protection Act, 2023 in mind. It is a student project, is not legal advice, and has not been reviewed by a lawyer. A production version would need a formal privacy notice and legal review.
 
 ## Open-source reference and licence
 
@@ -316,9 +378,11 @@ This project is designed with the principles of India's Digital Personal Data Pr
 - The AI can make mistakes. Scores are recommendations and must be checked by the employer.
 - Candidate answers are shortened for the AI (to 600 characters), so very long answers may lose detail.
 - The interview is text-based. Voice interviews are planned but not built.
+- The interview checks (paste blocking, page-leave counts and the timer) are signals. A second device can still be used, so employers should confirm top candidates with a follow-up question.
+- Camera monitoring is not included, on purpose, because of privacy and fairness risks.
 - The free AI tier has per-minute limits. During busy periods, scoring may be delayed.
 - The free Render server sleeps when idle, so the first request can be slow.
-- The apply link works only for jobs that have saved questions.
+- The apply link works only for jobs that have saved questions, and only while the job is open.
 
 ## Future scope
 
@@ -327,6 +391,7 @@ This project is designed with the principles of India's Digital Personal Data Pr
 - **Bias dashboard** that compares score patterns across groups, to catch unfair scoring early.
 - **Interview scheduling** and document collection for shortlisted candidates.
 - **Retention check-ins** after hiring, to follow up on how the hire is going.
+- **A GitHub Actions check** that runs the offline evaluation on every push.
 
 ## Author
 

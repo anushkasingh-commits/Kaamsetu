@@ -529,6 +529,29 @@ input[type='radio'] {
   background: var(--panel);
 }
 
+/* ---------- How it works and home notes ---------- */
+
+.step-list,
+.plain-list {
+  padding-left: 22px;
+  margin: 0 0 8px;
+}
+
+.step-list li,
+.plain-list li {
+  margin-bottom: 12px;
+  line-height: 1.55;
+}
+
+.plain-list {
+  padding-left: 20px;
+}
+
+.home-note {
+  text-align: center;
+  margin-top: 8px;
+}
+
 /* ---------- Footer ---------- */
 
 .site-footer {

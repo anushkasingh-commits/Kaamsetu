@@ -1,17 +1,10 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
 
-const steps = [
-  { title: 'Create a job', text: 'Describe the role in plain words. The AI writes five interview questions in seconds.' },
-  { title: 'Share one link', text: 'Send the link on WhatsApp. Candidates apply on their phone, with no account needed.' },
-  { title: 'Review with reasons', text: 'Every score comes with a short reason and a quote from the answer, so you can check it.' },
-]
-
-const promises = [
-  'The AI never sees a candidate\'s name or phone number.',
-  'Candidates give consent and are told an AI is used.',
-  'A person makes every final decision.',
-  'Delete any candidate\'s data in one click.',
+const highlights = [
+  { title: 'Post a job', text: 'The AI writes five interview questions for you.' },
+  { title: 'Share one link', text: 'Candidates apply on their phone, with no account.' },
+  { title: 'Decide with reasons', text: 'Every score comes with a reason and a quote.' },
 ]
 
 export default function Home() {
@@ -28,28 +21,23 @@ export default function Home() {
         </p>
         <div className='hero-actions'>
           <Link to='/register' className='btn btn-big'>Get started</Link>
-          <Link to='/login' className='btn btn-light btn-big'>I have an account</Link>
+          <Link to='/how-it-works' className='btn btn-light btn-big'>How it works</Link>
         </div>
       </section>
 
       <section className='steps'>
-        {steps.map((s, i) => (
-          <div className='card' key={s.title}>
-            <span className='step-num'>{String(i + 1).padStart(2, '0')}</span>
-            <h3>{s.title}</h3>
-            <p className='muted'>{s.text}</p>
+        {highlights.map((h) => (
+          <div className='card' key={h.title}>
+            <h3>{h.title}</h3>
+            <p className='muted'>{h.text}</p>
           </div>
         ))}
       </section>
 
-      <section className='card'>
-        <h2>Fair and safe by design</h2>
-        <ul className='promise-list'>
-          {promises.map((p) => (
-            <li key={p}>{p}</li>
-          ))}
-        </ul>
-      </section>
+      <p className='muted home-note'>
+        A person always makes the final decision, and candidate data can be deleted at any time.
+        Read the <Link to='/privacy'>privacy notice</Link> for details.
+      </p>
     </div>
   )
 }
