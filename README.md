@@ -1,5 +1,7 @@
 # KaamSetu
 
+[![AI evaluation (offline)](https://github.com/anushkasingh-commits/Kaamsetu/actions/workflows/eval.yml/badge.svg)](https://github.com/anushkasingh-commits/Kaamsetu/actions/workflows/eval.yml)
+
 **AI hiring screener for small employers who hire frontline staff.**
 
 Employers post a job. The AI writes the interview questions. Candidates answer on their phone through one shared link, with no account needed. The AI scores each answer with a reason and a quote from the answer. The employer sees a ranked list and makes the final decision.
