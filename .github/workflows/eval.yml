@@ -1,0 +1,29 @@
+# Runs the offline part of the AI evaluation set on every push and pull request.
+# It needs no AI key, so no secrets are stored in GitHub.
+
+name: AI evaluation (offline)
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install server packages
+        run: npm install
+
+      - name: Run offline evaluation checks
+        run: node evals/run-evals.js --offline

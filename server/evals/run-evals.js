@@ -1,7 +1,9 @@
 // AI evaluation test set for KaamSetu.
-// Run it with:  npm run eval
+// Run it with:
+//   npm run eval            full run: offline checks, then live AI checks (needs LLM_API_KEY)
+//   npm run eval -- --offline   offline checks only (no AI key needed; used by GitHub Actions)
 //
-// Part 1 (offline): checks the injection detector on sample texts. No AI key needed.
+// Part 1 (offline): checks the injection detector on sample texts.
 // Part 2 (live): scores six realistic candidate profiles with the real AI, and checks
 //                each score falls in the expected range. Each profile is scored twice
 //                to check the AI is consistent.
@@ -11,6 +13,8 @@ require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') }
 const fs = require('fs')
 const path = require('path')
 const { scoreAnswers, isInjectionAttempt } = require('../utils/aiTasks')
+
+const OFFLINE = process.argv.includes('--offline')
 
 // The same job the employer would create
 const JOB = {
@@ -145,7 +149,7 @@ async function main() {
 
   log('# KaamSetu AI evaluation results')
   log('')
-  log('Run at: ' + new Date().toISOString())
+  log('Run at: ' + new Date().toISOString() + (OFFLINE ? ' (offline run)' : ''))
   log('')
 
   // Part 1
@@ -162,7 +166,9 @@ async function main() {
   // Part 2
   log('## Part 2: scoring profiles (live AI, each scored twice)')
   log('')
-  if (!process.env.LLM_API_KEY) {
+  if (OFFLINE) {
+    log('SKIPPED: this is an offline run, so the live AI checks were not run.')
+  } else if (!process.env.LLM_API_KEY) {
     log('SKIPPED: LLM_API_KEY is not set in server/.env, so the live checks could not run.')
     failures++
   } else {
@@ -189,7 +195,13 @@ async function main() {
 
   log('## Summary')
   log('')
-  log(failures === 0 ? 'All checks passed.' : failures + ' check(s) failed. Review the lines marked FAIL.')
+  if (failures > 0) {
+    log(failures + ' check(s) failed. Review the lines marked FAIL.')
+  } else if (OFFLINE) {
+    log('All offline checks passed. The live AI checks were not run in this offline run.')
+  } else {
+    log('All checks passed.')
+  }
 
   fs.writeFileSync(path.join(__dirname, 'last-run.md'), lines.join('\n') + '\n')
   process.exit(failures === 0 ? 0 : 1)
