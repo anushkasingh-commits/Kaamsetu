@@ -10,6 +10,9 @@ const authRoutes = require('./routes/auth')
 const jobRoutes = require('./routes/jobs')
 const applyRoutes = require('./routes/apply')
 const applicationRoutes = require('./routes/applications')
+const myApplicationRoutes = require('./routes/my-applications')
+const auth = require('./middleware/auth')
+const { requireEmployer, requireCandidate } = require('./middleware/roles')
 
 const app = express()
 
@@ -25,9 +28,16 @@ app.get('/api/health', (req, res) => {
 })
 
 app.use('/api/auth', authRoutes)
-app.use('/api/jobs', jobRoutes)
+
+// Employer-only areas: the token must be valid AND the account must be an employer
+app.use('/api/jobs', auth, requireEmployer, jobRoutes)
+app.use('/api/applications', auth, requireEmployer, applicationRoutes)
+
+// Candidate-only area: the candidate's own applications
+app.use('/api/my-applications', auth, requireCandidate, myApplicationRoutes)
+
+// Job details are public. Applying needs a candidate account (checked in the route).
 app.use('/api/apply', applyRoutes)
-app.use('/api/applications', applicationRoutes)
 
 const PORT = process.env.PORT || 5001
 

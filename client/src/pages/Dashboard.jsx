@@ -101,7 +101,10 @@ export default function Dashboard() {
         <div className='card' key={job._id}>
           <div className='row'>
             <div>
-              <h3 style={{ marginBottom: 4 }}>{job.title}</h3>
+              <h3 style={{ marginBottom: 4 }}>
+                {job.title}
+                {job.status === 'closed' && <span className='badge badge-low' style={{ marginLeft: 10 }}>Closed</span>}
+              </h3>
               <span className='muted'>
                 {job.city} {job.pay ? ' | ' + job.pay : ''} | {job.questions.length} questions
               </span>
@@ -110,6 +113,14 @@ export default function Dashboard() {
               <Link to={'/jobs/' + job._id} className='btn'>Open</Link>
               <button className='btn btn-red' onClick={() => deleteJob(job._id)}>Delete</button>
             </div>
+          </div>
+
+          <div className='job-summary'>
+            <span><strong>{job.summary.candidates}</strong> candidates</span>
+            <span><strong>{job.summary.shortlisted}</strong> shortlisted</span>
+            <span className={job.summary.flagged > 0 ? 'summary-flag' : ''}>
+              <strong>{job.summary.flagged}</strong> with interview flags
+            </span>
           </div>
         </div>
       ))}

@@ -1,14 +1,20 @@
-// Public routes for candidates. Candidates do not need an account:
-// they open the job link, give consent, answer the questions and submit.
+// Candidate routes. Anyone can read a job's details. Applying needs a candidate account,
+// so one account can apply to each job only once.
 
 const express = require('express')
 const mongoose = require('mongoose')
+const jwt = require('jsonwebtoken')
 const Job = require('../models/Job')
 const Application = require('../models/Application')
+const User = require('../models/User')
+const auth = require('../middleware/auth')
+const { requireCandidate } = require('../middleware/roles')
 const limiter = require('../middleware/limiter')
 const evaluateApplication = require('../utils/evaluate')
 
 const router = express.Router()
+
+const ALREADY_APPLIED = 'You have already applied to this job. You can see its status under My account.'
 
 // Basic requirements are checked by plain code, not by the AI
 function knockoutQuestions(job) {
@@ -39,6 +45,20 @@ async function findOpenJob(jobId) {
   return job
 }
 
+// Reads the login token if one is sent, but does not require it
+function readOptionalUser(req) {
+  const header = req.headers.authorization
+  if (!header) {
+    return null
+  }
+  try {
+    const decoded = jwt.verify(header.split(' ')[1], process.env.JWT_SECRET)
+    return { id: decoded.id, role: decoded.role || 'employer' }
+  } catch (err) {
+    return null
+  }
+}
+
 // Public list of open jobs for the /jobs page.
 // Only safe job details are returned: no employer id, no questions, no candidates.
 router.get('/', async (req, res) => {
@@ -46,19 +66,39 @@ router.get('/', async (req, res) => {
     const jobs = await Job.find({ status: 'open', 'questions.0': { $exists: true } })
       .sort({ createdAt: -1 })
       .select('title city pay language createdAt')
-    res.json(jobs)
+      .lean()
+
+    // If a candidate is logged in, mark the jobs they have already applied to
+    const viewer = readOptionalUser(req)
+    let appliedIds = new Set()
+    if (viewer && viewer.role === 'candidate') {
+      const mine = await Application.find({ candidate: viewer.id, job: { $in: jobs.map((j) => j._id) } })
+        .select('job')
+        .lean()
+      appliedIds = new Set(mine.map((a) => String(a.job)))
+    }
+
+    res.json(jobs.map((j) => ({ ...j, alreadyApplied: appliedIds.has(String(j._id)) })))
   } catch (err) {
     res.status(500).json({ message: err.message })
   }
 })
 
-// What the candidate sees before applying
+// What the candidate sees before applying. If a candidate is logged in, it also says
+// whether they have already applied, so the form is not shown again.
 router.get('/:jobId', async (req, res) => {
   try {
     const job = await findOpenJob(req.params.jobId)
 
     if (!job) {
       return res.status(404).json({ message: 'This job is not accepting applications right now' })
+    }
+
+    let alreadyApplied = false
+    const viewer = readOptionalUser(req)
+    if (viewer && viewer.role === 'candidate') {
+      const existing = await Application.findOne({ job: job._id, candidate: viewer.id }).select('_id')
+      alreadyApplied = Boolean(existing)
     }
 
     res.json({
@@ -68,14 +108,15 @@ router.get('/:jobId', async (req, res) => {
       language: job.language,
       knockoutQuestions: knockoutQuestions(job),
       questions: job.questions.map((q) => ({ text: q.text })),
+      alreadyApplied,
     })
   } catch (err) {
     res.status(500).json({ message: err.message })
   }
 })
 
-// The candidate submits the application (max 10 per 10 minutes from one device)
-router.post('/:jobId', limiter(10, 10), async (req, res) => {
+// A logged-in candidate submits the application (max 10 per 10 minutes from one device)
+router.post('/:jobId', auth, requireCandidate, limiter(10, 10), async (req, res) => {
   try {
     const job = await findOpenJob(req.params.jobId)
 
@@ -83,15 +124,20 @@ router.post('/:jobId', limiter(10, 10), async (req, res) => {
       return res.status(404).json({ message: 'This job is not accepting applications right now' })
     }
 
-    const { candidateName, phone, consent, knockout, answers, timedOut, integrity } = req.body
+    const account = await User.findById(req.userId).select('name phone')
+    if (!account) {
+      return res.status(404).json({ message: 'Account not found. Please log in again.' })
+    }
+
+    const alreadyApplied = await Application.findOne({ job: job._id, candidate: req.userId }).select('_id')
+    if (alreadyApplied) {
+      return res.status(400).json({ message: ALREADY_APPLIED })
+    }
+
+    const { consent, knockout, answers, timedOut, integrity, phone } = req.body
 
     if (consent !== true) {
       return res.status(400).json({ message: 'Please accept the consent to continue' })
-    }
-
-    const name = String(candidateName || '').trim()
-    if (name.length < 2 || name.length > 60) {
-      return res.status(400).json({ message: 'Please enter your name' })
     }
 
     const knockoutList = knockoutQuestions(job)
@@ -106,25 +152,36 @@ router.post('/:jobId', limiter(10, 10), async (req, res) => {
     const knockoutData = knockoutList.map((q, i) => ({ question: q, answer: knockout[i] === true }))
     const knockedOut = knockoutData.some((k) => k.answer === false)
 
-    const application = await Application.create({
-      job: job._id,
-      candidateName: name,
-      phone: String(phone || '').trim().slice(0, 20),
-      consent: true,
-      knockout: knockoutData,
-      knockedOut: knockedOut,
-      answers: job.questions.map((q, i) => ({
-        question: q.text,
-        skill: q.skill,
-        answer: String(answers[i] || '').trim().slice(0, 1000),
-        timedOut: Array.isArray(timedOut) && timedOut[i] === true,
-      })),
-      evalStatus: knockedOut ? 'skipped' : 'failed',
-      integrity: {
-        pastes: safeCount(integrity && integrity.pastes),
-        leftPage: safeCount(integrity && integrity.leftPage),
-      },
-    })
+    try {
+      await Application.create({
+        job: job._id,
+        candidate: req.userId,
+        candidateName: account.name,
+        phone: String(phone || account.phone || '').trim().slice(0, 20),
+        consent: true,
+        knockout: knockoutData,
+        knockedOut: knockedOut,
+        answers: job.questions.map((q, i) => ({
+          question: q.text,
+          skill: q.skill,
+          answer: String(answers[i] || '').trim().slice(0, 1000),
+          timedOut: Array.isArray(timedOut) && timedOut[i] === true,
+        })),
+        evalStatus: knockedOut ? 'skipped' : 'failed',
+        integrity: {
+          pastes: safeCount(integrity && integrity.pastes),
+          leftPage: safeCount(integrity && integrity.leftPage),
+        },
+      })
+    } catch (err) {
+      // The database rule rejects a second application from the same account
+      if (err.code === 11000) {
+        return res.status(400).json({ message: ALREADY_APPLIED })
+      }
+      throw err
+    }
+
+    const application = await Application.findOne({ job: job._id, candidate: req.userId })
 
     // Candidates who fail a basic requirement are not sent to the AI (saves AI usage)
     if (!knockedOut) {

@@ -8,6 +8,8 @@ export default function Navbar() {
   const location = useLocation()
   const token = localStorage.getItem('token')
   const name = localStorage.getItem('name')
+  const role = localStorage.getItem('role')
+  const isCandidate = role === 'candidate'
 
   // Candidates on the apply page only see the logo and the theme switch
   const onApplyPage = location.pathname.startsWith('/apply')
@@ -15,6 +17,7 @@ export default function Navbar() {
   function logout() {
     localStorage.removeItem('token')
     localStorage.removeItem('name')
+    localStorage.removeItem('role')
     navigate('/login')
   }
 
@@ -24,11 +27,15 @@ export default function Navbar() {
       <div className='nav-links'>
         {!onApplyPage && (
           <>
-            <Link to='/how-it-works'>How it works</Link>
             <Link to='/jobs'>Open jobs</Link>
+            <Link to='/how-it-works'>How it works</Link>
             {token ? (
               <>
-                <Link to='/dashboard'>Dashboard</Link>
+                {isCandidate ? (
+                  <Link to='/account'>My account</Link>
+                ) : (
+                  <Link to='/dashboard'>Dashboard</Link>
+                )}
                 <span className='nav-user'>{name}</span>
                 <button className='link-button' onClick={logout}>Logout</button>
               </>

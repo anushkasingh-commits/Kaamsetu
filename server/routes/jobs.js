@@ -55,11 +55,34 @@ router.post('/', auth, async (req, res) => {
   }
 })
 
-// List my jobs
+// List my jobs, with a short summary for each one:
+// how many candidates applied, how many are shortlisted, and how many have interview flags
 router.get('/', auth, async (req, res) => {
   try {
-    const jobs = await Job.find({ employer: req.userId }).sort({ createdAt: -1 })
-    res.json(jobs)
+    const jobs = await Job.find({ employer: req.userId }).sort({ createdAt: -1 }).lean()
+
+    const applications = await Application.find({ job: { $in: jobs.map((j) => j._id) } })
+      .select('job decision integrity')
+      .lean()
+
+    const summaryByJob = {}
+    applications.forEach((a) => {
+      const key = String(a.job)
+      if (!summaryByJob[key]) {
+        summaryByJob[key] = { candidates: 0, shortlisted: 0, flagged: 0 }
+      }
+      const summary = summaryByJob[key]
+      summary.candidates += 1
+      if (a.decision === 'shortlisted') summary.shortlisted += 1
+      if (a.integrity && (a.integrity.leftPage > 0 || a.integrity.pastes > 0)) summary.flagged += 1
+    })
+
+    res.json(
+      jobs.map((j) => ({
+        ...j,
+        summary: summaryByJob[String(j._id)] || { candidates: 0, shortlisted: 0, flagged: 0 },
+      }))
+    )
   } catch (err) {
     res.status(500).json({ message: err.message })
   }

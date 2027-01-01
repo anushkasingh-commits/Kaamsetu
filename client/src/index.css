@@ -552,6 +552,50 @@ input[type='radio'] {
   margin-top: 8px;
 }
 
+/* ---------- Dashboard job summary ---------- */
+
+.job-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.job-summary strong {
+  color: var(--ink);
+}
+
+.summary-flag strong {
+  color: #b7860b;
+}
+
+/* ---------- Candidate search and sort panel ---------- */
+
+.candidate-tools {
+  display: grid;
+  grid-template-columns: 1fr 240px;
+  gap: 14px;
+  margin: 16px 0;
+  padding: 16px;
+  background: var(--input-bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.candidate-tools label {
+  margin-top: 0;
+}
+
+@media (max-width: 800px) {
+  .candidate-tools {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* ---------- Footer ---------- */
 
 .site-footer {

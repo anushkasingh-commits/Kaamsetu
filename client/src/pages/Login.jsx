@@ -18,7 +18,8 @@ export default function Login() {
       const data = await api('/auth/login', 'POST', { email, password })
       localStorage.setItem('token', data.token)
       localStorage.setItem('name', data.name)
-      navigate('/dashboard')
+      localStorage.setItem('role', data.role)
+      navigate(data.role === 'candidate' ? '/account' : '/dashboard')
     } catch (err) {
       setError(err.message)
     }
@@ -28,8 +29,8 @@ export default function Login() {
 
   return (
     <div className='card login-card'>
-      <h2>Employer login</h2>
-      <p className='muted'>Sign in to review applicants and manage your jobs.</p>
+      <h2>Log in</h2>
+      <p className='muted'>Employers manage jobs and candidates. Candidates track their applications.</p>
       <form onSubmit={handleSubmit}>
         <label>Email</label>
         <input type='email' value={email} onChange={(e) => setEmail(e.target.value)} />

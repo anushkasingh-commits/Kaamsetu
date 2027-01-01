@@ -31,7 +31,7 @@ export default function Jobs() {
     <div>
       <div className='card'>
         <h2>Open jobs</h2>
-        <p className='muted'>Find a job, read the details, and apply on your phone. No account needed.</p>
+        <p className='muted'>Find a job, read the details, and apply on your phone. A candidate account is needed to apply.</p>
         <label>Search by job or city</label>
         <input
           value={search}
@@ -50,12 +50,19 @@ export default function Jobs() {
         <div className='card' key={job._id}>
           <div className='row'>
             <div>
-              <h3 style={{ marginBottom: 4 }}>{job.title}</h3>
+              <h3 style={{ marginBottom: 4 }}>
+                {job.title}
+                {job.alreadyApplied && <span className='badge badge-high' style={{ marginLeft: 10 }}>Applied</span>}
+              </h3>
               <span className='muted'>
                 {job.city}{job.pay ? ' | ' + job.pay : ''} | Interview in {job.language}
               </span>
             </div>
-            <Link to={'/apply/' + job._id} className='btn'>Apply</Link>
+            {job.alreadyApplied ? (
+              <Link to='/account' className='btn btn-light'>View status</Link>
+            ) : (
+              <Link to={'/apply/' + job._id} className='btn'>Apply</Link>
+            )}
           </div>
         </div>
       ))}

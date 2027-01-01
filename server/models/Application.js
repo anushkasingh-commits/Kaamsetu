@@ -5,6 +5,8 @@ const mongoose = require('mongoose')
 const applicationSchema = new mongoose.Schema(
   {
     job: { type: mongoose.Schema.Types.ObjectId, ref: 'Job', required: true },
+    // The candidate's account. Set when a logged-in candidate applies.
+    candidate: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     candidateName: { type: String, required: true },
     phone: { type: String, default: '' },
     consent: { type: Boolean, required: true },
@@ -49,6 +51,12 @@ const applicationSchema = new mongoose.Schema(
     },
   },
   { timestamps: true }
+)
+
+// A candidate account can apply to each job only once
+applicationSchema.index(
+  { job: 1, candidate: 1 },
+  { unique: true, partialFilterExpression: { candidate: { $exists: true } } }
 )
 
 module.exports = mongoose.model('Application', applicationSchema)

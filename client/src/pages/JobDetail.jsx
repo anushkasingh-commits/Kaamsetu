@@ -25,6 +25,8 @@ export default function JobDetail() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState('')
   const [filter, setFilter] = useState('all')
+  const [search, setSearch] = useState('')
+  const [sortBy, setSortBy] = useState('score')
   const [editing, setEditing] = useState(false)
   const [form, setForm] = useState({ title: '', city: '', pay: '', requirements: '', language: 'Hinglish' })
 
@@ -43,9 +45,26 @@ export default function JobDetail() {
   }
 
   // The candidates to show, based on the chosen filter
-  const visibleApplications = filter === 'all'
-    ? applications
-    : applications.filter((a) => a.decision === filter)
+  // Score used for sorting: scored candidates first (highest first), then not yet scored,
+  // then candidates who did not meet a basic requirement
+  function rankValue(a) {
+    if (a.knockedOut) return -2
+    if (a.evalStatus !== 'done') return -1
+    return a.evaluation.overall
+  }
+
+  function compareCandidates(a, b) {
+    if (sortBy === 'name') return a.candidateName.localeCompare(b.candidateName)
+    if (sortBy === 'date') return new Date(b.createdAt) - new Date(a.createdAt)
+    return rankValue(b) - rankValue(a)
+  }
+
+  // The candidates to show: the filter buttons, then the search box, then the sort
+  const searchTerm = search.trim().toLowerCase()
+  const visibleApplications = applications
+    .filter((a) => filter === 'all' || a.decision === filter)
+    .filter((a) => searchTerm === '' || a.candidateName.toLowerCase().includes(searchTerm) || (a.phone || '').includes(searchTerm))
+    .sort(compareCandidates)
 
   async function loadAll() {
     try {
@@ -411,8 +430,29 @@ export default function JobDetail() {
           </div>
         )}
 
+        {applications.length > 0 && (
+          <div className='candidate-tools'>
+            <div>
+              <label>Search candidates</label>
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder='Type a name or phone number'
+              />
+            </div>
+            <div>
+              <label>Sort by</label>
+              <select value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
+                <option value='score'>Best score first</option>
+                <option value='date'>Newest first</option>
+                <option value='name'>Name, A to Z</option>
+              </select>
+            </div>
+          </div>
+        )}
+
         {applications.length > 0 && visibleApplications.length === 0 && (
-          <p className='muted'>No candidates in this group yet.</p>
+          <p className='muted'>{searchTerm ? 'No candidates match your search.' : 'No candidates in this group yet.'}</p>
         )}
 
         {visibleApplications.map((a) => (

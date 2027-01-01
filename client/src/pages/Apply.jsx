@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
-import { useParams, Link } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { api } from '../api.js'
 
 // Time allowed for each interview question, in seconds (3 minutes)
@@ -7,9 +7,10 @@ const TIME_LIMIT = 180
 
 export default function Apply() {
   const { jobId } = useParams()
+  const isCandidate = localStorage.getItem('token') && localStorage.getItem('role') === 'candidate'
   const [job, setJob] = useState(null)
-  const [step, setStep] = useState('loading') // loading, intro, chat, done, missing
-  const [name, setName] = useState('')
+  const [step, setStep] = useState('loading') // loading, notLoggedIn, alreadyApplied, intro, chat, done, missing
+  const [name, setName] = useState(localStorage.getItem('name') || '')
   const [phone, setPhone] = useState('')
   const [consent, setConsent] = useState(false)
   const [knockout, setKnockout] = useState([])
@@ -32,7 +33,22 @@ export default function Apply() {
         const data = await api('/apply/' + jobId)
         setJob(data)
         setKnockout(data.knockoutQuestions.map(() => null))
-        setStep('intro')
+
+        if (!isCandidate) {
+          setStep('notLoggedIn')
+        } else if (data.alreadyApplied) {
+          setStep('alreadyApplied')
+        } else {
+          // Fill in the phone number from the candidate's account
+          try {
+            const me = await api('/auth/me')
+            setPhone(me.phone || '')
+            setName(me.name || '')
+          } catch (err) {
+            // The name from the login is still used if this fails
+          }
+          setStep('intro')
+        }
       } catch (err) {
         setError(err.message)
         setStep('missing')
@@ -132,7 +148,6 @@ export default function Apply() {
     setError('')
     try {
       await api('/apply/' + jobId, 'POST', {
-        candidateName: name,
         phone: phone,
         consent: consent,
         knockout: knockout,
@@ -195,11 +210,34 @@ export default function Apply() {
     )
   }
 
+  if (step === 'notLoggedIn') {
+    return (
+      <div className='card'>
+        <h2>{job.title}</h2>
+        <p className='muted'>{job.city} {job.pay ? ' | ' + job.pay : ''}</p>
+        <p>To apply, log in with a candidate account. You can apply to each job once, and track your application under My account.</p>
+        <Link to='/login' className='btn'>Log in</Link>
+        <Link to='/register' className='btn btn-light'>Create a candidate account</Link>
+      </div>
+    )
+  }
+
+  if (step === 'alreadyApplied') {
+    return (
+      <div className='card'>
+        <h2>{job.title}</h2>
+        <p>You have already applied to this job. You can see its status under My account.</p>
+        <Link to='/account' className='btn'>Go to My account</Link>
+      </div>
+    )
+  }
+
   if (step === 'done') {
     return (
       <div className='card'>
         <h2>Thank you, {name}!</h2>
-        <p>Your application for {job.title} has been submitted. The employer will contact you if you are shortlisted.</p>
+        <p>Your application for {job.title} has been submitted. You can follow its status under My account.</p>
+        <Link to='/account' className='btn'>Go to My account</Link>
       </div>
     )
   }
@@ -228,7 +266,7 @@ export default function Apply() {
         </p>
 
         <label>Your name</label>
-        <input value={name} onChange={(e) => setName(e.target.value)} />
+        <input value={name} readOnly />
 
         <label>Phone number (the employer will use it to contact you)</label>
         <input value={phone} onChange={(e) => setPhone(e.target.value)} />
