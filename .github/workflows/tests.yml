@@ -1,0 +1,29 @@
+# Runs the end-to-end test of the main flows on every push and pull request.
+# It uses a temporary database inside the test, so no secrets are needed.
+
+name: Flow tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  flow:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install server packages
+        run: npm install
+
+      - name: Run the flow tests
+        run: npm test
