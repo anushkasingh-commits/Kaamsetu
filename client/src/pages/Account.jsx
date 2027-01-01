@@ -19,6 +19,10 @@ export default function Account() {
   const [profile, setProfile] = useState(null)
   const [applications, setApplications] = useState([])
   const [error, setError] = useState('')
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
+  const [deletePassword, setDeletePassword] = useState('')
+  const [deleteError, setDeleteError] = useState('')
+  const [deleting, setDeleting] = useState(false)
 
   useEffect(() => {
     async function loadAll() {
@@ -36,11 +40,29 @@ export default function Account() {
     loadAll()
   }, [])
 
-  function logout() {
+  function clearLogin() {
     localStorage.removeItem('token')
     localStorage.removeItem('name')
     localStorage.removeItem('role')
+  }
+
+  function logout() {
+    clearLogin()
     navigate('/login')
+  }
+
+  async function deleteAccount(e) {
+    e.preventDefault()
+    setDeleteError('')
+    setDeleting(true)
+    try {
+      await api('/auth/delete-account', 'POST', { password: deletePassword })
+      clearLogin()
+      navigate('/')
+    } catch (err) {
+      setDeleteError(err.message)
+    }
+    setDeleting(false)
   }
 
   if (error) {
@@ -89,6 +111,36 @@ export default function Account() {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {isCandidate && (
+        <div className='card'>
+          <h2>Delete my account</h2>
+          <p className='muted'>
+            This permanently deletes your account and all your applications. Employers will no longer
+            see them. This cannot be undone.
+          </p>
+
+          {!confirmingDelete && (
+            <button className='btn btn-red' onClick={() => setConfirmingDelete(true)}>Delete my account</button>
+          )}
+
+          {confirmingDelete && (
+            <form onSubmit={deleteAccount}>
+              <label>Enter your password to confirm</label>
+              <input type='password' value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)} />
+
+              {deleteError && <div className='error'>{deleteError}</div>}
+
+              <button className='btn btn-red' type='submit' disabled={deleting || deletePassword.length === 0}>
+                {deleting ? 'Deleting...' : 'Yes, delete everything'}
+              </button>
+              <button className='btn btn-light' type='button' onClick={() => { setConfirmingDelete(false); setDeleteError(''); setDeletePassword('') }}>
+                Cancel
+              </button>
+            </form>
+          )}
         </div>
       )}
     </div>

@@ -56,8 +56,7 @@ export default function Privacy() {
       <p>
         You can ask us what information we hold about you, ask us to correct it, or ask us to delete it.
         Send your request to <a href='mailto:anushkageetasingh@gmail.com'>anushkageetasingh@gmail.com</a>,
-        from the email address on your account, and we will act on it as soon as we can. You can delete
-        your own account from within the app in a later version; for now, please use email.
+        from the email address on your account, and we will act on it as soon as we can. Candidates can delete their own account from My account, which also deletes their applications. You can also ask us by email.
       </p>
 
       <h3>How we protect it</h3>

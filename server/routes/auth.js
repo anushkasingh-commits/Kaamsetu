@@ -6,7 +6,9 @@ const express = require('express')
 const bcrypt = require('bcryptjs')
 const jwt = require('jsonwebtoken')
 const User = require('../models/User')
+const Application = require('../models/Application')
 const auth = require('../middleware/auth')
+const { requireCandidate } = require('../middleware/roles')
 const { normalizePhone } = require('../utils/phone')
 
 const router = express.Router()
@@ -99,6 +101,29 @@ router.get('/me', auth, async (req, res) => {
       return res.status(404).json({ message: 'Account not found' })
     }
     res.json(user)
+  } catch (err) {
+    res.status(500).json({ message: err.message })
+  }
+})
+
+// A candidate deletes their own account. The password is asked again to confirm.
+// Their applications are deleted too.
+router.post('/delete-account', auth, requireCandidate, async (req, res) => {
+  try {
+    const user = await User.findById(req.userId)
+    if (!user) {
+      return res.status(404).json({ message: 'Account not found' })
+    }
+
+    const match = await bcrypt.compare(String(req.body.password || ''), user.password)
+    if (!match) {
+      return res.status(400).json({ message: 'The password is not correct' })
+    }
+
+    await Application.deleteMany({ candidate: user._id })
+    await User.deleteOne({ _id: user._id })
+
+    res.json({ message: 'Your account and applications have been deleted' })
   } catch (err) {
     res.status(500).json({ message: err.message })
   }
